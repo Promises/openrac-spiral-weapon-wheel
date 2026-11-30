@@ -62,8 +62,8 @@ name and ammo show in the round middle panel, and the health meter hides while t
 
 ## Compatibility and known issues
 
-- **Conflicts** with Going Commando weapon wheel (`gc-weapon-wheel`), Weapon Wheel Pause
-  (`weapon-wheel-pause`) and `pause-weapon-wheel`: all of them replace the quick select.
+- **Conflicts** with Weapon Wheel Pause (`weapon-wheel-pause`): both replace the quick select. Use
+  one quick-select mod at a time.
 - **Gadget Quick Use** has not been tested together with this mod (it also reads Triangle).
 - **Enhanced Movement:** while the world holds, the camera does not move.
 

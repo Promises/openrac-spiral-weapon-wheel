@@ -132,8 +132,10 @@ Ratchet & Clank PAL and NTSC-U.
 
 ## Compatibility
 
-- **Going Commando weapon wheel**, **Weapon Wheel Pause** (`weapon-wheel-pause`, `pause-weapon-wheel`):
-  these conflict, because all of them replace the quick select. The manifest says so.
+- **Weapon Wheel Pause** (`weapon-wheel-pause`, Going Commando's quick select) conflicts, because both
+  replace the quick select; the manifest says so. Any other mod that replaces the quick select (such
+  as the delisted `pause-weapon-wheel`) does too: use one of them at a time. The mod hub skips a
+  version that names a mod it does not list, so the manifest only names listed ones.
 - **Gadget Quick Use** has not been tested together with this mod. It reads Triangle at pads,
   faucets and the Swingshot.
 - **Enhanced Movement**: while the world holds, the camera does not move.
