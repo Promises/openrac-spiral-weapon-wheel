@@ -360,6 +360,10 @@ Frame Wheel::frame() const {
         return std::clamp(look::kFirstRadius - step * k, look::kMinRadius, look::kMaxRadius);
     };
     const int last_loop_end = (n + kPerLoop - 1) / kPerLoop * kPerLoop;
+    // (1.6.0) Fewer items than a loop (no spiral): one closed ring, every slot at the radius of the
+    // loop's middle, the blanks after the last item drawn as empty panels round to item 0.
+    const bool closed_ring = !p.spiral && n > 0;
+    const float ring_radius = radius_at(static_cast<float>(kPerLoop - 1) * 0.5f);
     // Outward, whether a slot at k is drawn at all: in the fade and outside the middle disc.
     auto shown_at = [&](float k) { return fade_at(k) > 0.0f && radius_at(k) >= look::kMinRadius; };
     // Outward, the blanks link the last item round to the first: drawn on from the last item when it
@@ -375,7 +379,9 @@ Frame Wheel::frame() const {
         // to (inside the last; at most the first's size), never in the window's fading start (they
         // would lie over the next loop's items there: an outer ring), none with one loop or less.
         float link_cap = 1e9f;
-        if (t.index < 0 && outward) {
+        if (t.index < 0 && closed_ring) {
+            // The ring's blanks: drawn, as empty panels (never selected, no icon, no number).
+        } else if (t.index < 0 && outward) {
             // Outward (1.4.5): only the blanks on from the last item (k after its), to the end of its
             // loop, completing that ring; never the stretch behind the first item when the last is
             // not there to link to (1.4.4 drew it: rings of blanks inside item 0).
@@ -409,7 +415,7 @@ Frame Wheel::frame() const {
         }
         s.selected = item != nullptr && t.hover;
         s.angle_deg = t.angle_deg;
-        s.radius = std::min(radius_at(k), link_cap);
+        s.radius = closed_ring ? ring_radius : std::min(radius_at(k), link_cap);
         s.push = s.selected ? look::kPush : 0.0f;
         for (const auto& [index, flash] : m_flashes) {
             if (index == t.index) {

@@ -378,15 +378,121 @@ void test_wheel_frame() {
     CHECK(near(spiral::slot_opacity(-0.5f, true), (1.0f + 0.55f) / 2.0f));
     CHECK(near(spiral::slot_opacity(14.5f, true), 0.09f) && spiral::slot_opacity(15.0f, true) == 0.0f);
     CHECK(spiral::slot_opacity(-5.0f, true) == 0.0f && spiral::slot_opacity(11.0f, false) == 1.0f);
-    // Fewer than 12 items: one loop, each slot once, no fading.
+    // Fewer than 12 items: one closed ring, each slot once, no fading (test_closed_ring).
     std::vector<spiral::Item> few(items.begin(), items.begin() + 5);
     spiral::Wheel ring;
     ring.open(few, look);
     ring.advance(1.0f);
     const spiral::Frame rf = ring.frame();
-    CHECK(rf.slots.size() == 5u);  // the blanks after the last item not drawn
+    CHECK(rf.slots.size() == 12u);  // the 5 items and the 7 blanks closing the ring
     for (const spiral::Slot& s : rf.slots) {
-        CHECK(s.opacity == 1.0f && !s.empty);
+        CHECK(s.empty == (s.index < 0));
+        CHECK(near(s.opacity, s.empty ? 0.6f : 1.0f));
+    }
+}
+
+// (1.6.0) Fewer items than a loop: one closed ring of 12, the blanks after the last item drawn as
+// empty panels round to item 0, every slot at one radius (the loop's middle, 284 - 11 * 5.5);
+// never selected, no icon, no number; the stick, the d-pad, the quick select's numbers and the
+// pointed-at item as before. 12 items or more: the spiral as before (no blank in the first loop).
+void test_closed_ring() {
+    for (const bool outward : {true, false}) {
+        for (const bool continuous : {true, false}) {
+            for (const bool clockwise : {true, false}) {
+                for (const int n : {1, 2, 5, 10, 11, 12}) {
+                    std::vector<spiral::Item> items(static_cast<std::size_t>(n));
+                    for (int i = 0; i < n; ++i) {
+                        items[static_cast<std::size_t>(i)].id = 0x40 + i;
+                        items[static_cast<std::size_t>(i)].hot = i < 8 ? i + 1 : 0;
+                    }
+                    const int equipped = n / 2;
+                    items[static_cast<std::size_t>(equipped)].equipped = true;
+                    spiral::Look look;
+                    look.outward = outward;
+                    look.continuous = continuous;
+                    look.spiral.clockwise = clockwise;
+                    spiral::Wheel w;
+                    w.open(items, look);
+                    w.advance(1.0f);
+                    const spiral::Frame f = w.frame();
+                    CHECK(w.selected() == equipped && f.selected == equipped);
+                    std::vector<int> seen(12, 0);
+                    int empties = 0, chosen = 0;
+                    for (const spiral::Slot& sl : f.slots) {
+                        const int pos = sl.index >= 0 ? sl.index : 12 + sl.index;
+                        CHECK(pos >= 0 && pos < 12);
+                        if (pos >= 0 && pos < 12) {
+                            ++seen[static_cast<std::size_t>(pos)];
+                        }
+                        // Item `pos` sits `pos` slots on from item 0, the way the wheel turns.
+                        const float sign = clockwise ? -1.0f : 1.0f;
+                        const float want = 90.0f + sign * 30.0f * static_cast<float>(pos);
+                        CHECK(near(std::remainder(sl.angle_deg - want, 360.0f), 0.0f, 1e-2f));
+                        if (n < 12) {
+                            CHECK(near(sl.radius, 284.0f - 11.0f * 5.5f));
+                        }
+                        CHECK(sl.empty == (sl.index < 0));
+                        if (sl.empty) {
+                            ++empties;
+                            CHECK(!sl.selected && sl.badge == 0 && sl.push == 0.0f && near(sl.opacity, 0.6f));
+                        }
+                        chosen += sl.selected;
+                    }
+                    if (n < 12) {
+                        // Every one of the 12 places once: the ring is closed.
+                        for (int pos = 0; pos < 12; ++pos) {
+                            CHECK(seen[static_cast<std::size_t>(pos)] == 1);
+                        }
+                        CHECK(empties == 12 - n && f.slots.size() == 12u);
+                    } else {
+                        // A full first loop of items: no blank in it, the spiral as before.
+                        CHECK(empties == 0 && f.slots.size() == 12u);
+                    }
+                    CHECK(chosen == 1);
+                    // Icons and numbers for the items only.
+                    CHECK(f.icons.size() == static_cast<std::size_t>(n));
+                    CHECK(f.badges.size() == static_cast<std::size_t>(std::min(n, 8)));
+                    for (const spiral::Icon& icon : f.icons) {
+                        CHECK(icon.item >= 0 && icon.item < n);
+                    }
+                    // The stick twice round (12 items: a path of 24, the spiral's), never exactly
+                    // half way between two slots: pointed at a blank, nothing is (no item, no slot
+                    // selected, no name); at an item, that item. Each item is reached.
+                    std::vector<int> reached(static_cast<std::size_t>(n), 0);
+                    for (int step = 0; step <= 1440; ++step) {
+                        const float a = (static_cast<float>(step) + 0.3f) * spiral::kPi / 360.0f;
+                        w.steer(std::cos(a), -std::sin(a), 0.2f);
+                        const int sel = w.selected();
+                        const spiral::Frame g = w.frame();
+                        int on = 0;
+                        for (const spiral::Slot& sl : g.slots) {
+                            on += sl.selected;
+                            CHECK(!sl.selected || (!sl.empty && sl.index == sel));
+                        }
+                        // (1.4.4) Within 1e-4 of half way between a blank and an item, the item is
+                        // pointed at while the highlight rounds to the blank: not checked there.
+                        const spiral::Pointer pp = spiral::pointer(n, w.input(), w.spiral_options());
+                        const bool tie = std::fabs(pp.index - std::floor(pp.index) - 0.5f) < 1e-4f;
+                        if (w.is_item(sel)) {
+                            CHECK(on == 1 || tie);
+                            ++reached[static_cast<std::size_t>(sel)];
+                        } else {
+                            CHECK(on == 0 && sel < 0);
+                        }
+                    }
+                    for (int i = 0; i < n; ++i) {
+                        CHECK(reached[static_cast<std::size_t>(i)] > 0);
+                    }
+                    // The d-pad steps item to item past the blanks, round from the last to the first.
+                    spiral::Wheel d;
+                    d.open(items, look);
+                    for (int i = 0; i < n; ++i) {
+                        d.step(1);
+                        CHECK(d.selected() == (equipped + i + 1) % n);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1155,6 +1261,7 @@ int main() {
     test_depth_and_fading();
     test_stick_and_opening();
     test_wheel_frame();
+    test_closed_ring();
     test_continuous();
     test_categories();
     test_panel();
