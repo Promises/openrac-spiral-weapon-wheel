@@ -310,6 +310,8 @@ fails by name.
 | The defaults: counter-clockwise, Outward, Continuous; Size 0.5 to 1.5 | 1.4.5 | `regression_defaults` |
 | The first loop whole: all 8 of the quick select at full when the wheel opens on any of them, 6 either side of the pointer whole, blanks only linking the last item round (Outward, Continuous) | 1.4.5 | `regression_ring_whole` |
 | No "None" | 1.1.0 | `regression_no_none` |
+| Fewer items than a loop: one closed ring of 12 at one radius, the blanks as empty panels (never selected, no icon, no number) | 1.6.0 | `regression_closed_ring` |
+| Panel corner marks: on by default, switched live | 1.6.0 | `regression_corner_marks` |
 | The selection through the loops | 1.0.0 | `test_spiral_selection` |
 | Health orbs hidden and restored on every path | 1.1.1 | `test_health_hidden` |
 | The slow-down ramp and "Ease back on close" | 1.0.x | `test_slow_down` |

@@ -2891,6 +2891,65 @@ void regression_ties_to_items() {
     }
 }
 
+// (1.6.0) Fewer items than a loop: one closed ring of 12 at one radius, the blanks after the last
+// item drawn as empty panels (no icon, no number), never selected by the stick; the d-pad goes from
+// the last item straight on to the first.
+void regression_closed_ring() {
+    std::vector<spiral::Item> items(10);
+    for (int i = 0; i < 10; ++i) {
+        items[static_cast<std::size_t>(i)].id = 0x40 + i;
+        items[static_cast<std::size_t>(i)].hot = i < 8 ? i + 1 : 0;
+    }
+    items[9].equipped = true;
+    spiral::Wheel w;
+    w.open(items, spiral::Look{});
+    w.advance(1.0f);
+    const spiral::Frame f = w.frame();
+    CHECK_EQ(static_cast<int>(f.slots.size()), 12);
+    int blanks = 0;
+    for (const spiral::Slot& sl : f.slots) {
+        CHECK(std::fabs(sl.radius - f.slots.front().radius) < 1e-3f);
+        if (sl.empty) {
+            ++blanks;
+            CHECK(sl.index < 0 && !sl.selected && sl.badge == 0);
+        }
+    }
+    CHECK_EQ(blanks, 2);
+    CHECK_EQ(static_cast<int>(f.icons.size()), 10);
+    CHECK_EQ(static_cast<int>(f.badges.size()), 8);
+    // The stick on the blanks (between item 9 and item 0): nothing pointed at, nothing picked.
+    for (int turn = 0; turn < 3; ++turn) {
+        const float a = (90.0f + 30.0f * (10.0f + static_cast<float>(turn) * 0.5f)) * spiral::kPi / 180.0f;
+        w.steer(std::cos(a), -std::sin(a), 0.2f);
+        w.steer(std::cos(a), -std::sin(a), 0.2f);
+    }
+    for (const spiral::Slot& sl : w.frame().slots) {
+        CHECK(!sl.selected || !sl.empty);
+    }
+    spiral::Wheel d;
+    d.open(items, spiral::Look{});
+    CHECK(d.step(1) && d.selected() == 0);
+}
+
+// (1.6.0, issue #2) "Panel corner marks": on by default; off and on again while the wheel is open,
+// the picture's frame follows at once.
+void regression_corner_marks() {
+    Fake f;
+    set_up(f, true, false);
+    open_hud(f);
+    play(f, 0x10);
+    CHECK(gc::shim().picture().shown && gc::shim().picture().frame.glints);
+    gc::WheelOptions w = gc::shim().wheel_options();
+    w.look.glints = false;
+    gc::shim().set_wheel_options(w);
+    play(f, 0x10);
+    CHECK(gc::shim().picture().shown && !gc::shim().picture().frame.glints);
+    w.look.glints = true;
+    gc::shim().set_wheel_options(w);
+    play(f, 0x10);
+    CHECK(gc::shim().picture().frame.glints);
+}
+
 int run_regressions() {
     struct Regression {
         const char* behaviour;
@@ -2914,6 +2973,8 @@ int run_regressions() {
         {"the defaults: counter-clockwise, outward, continuous, size 0.5 to 1.5", regression_defaults},
         {"the ring whole (all 8 at opening, 6 either side), blanks only linking", regression_ring_whole},
         {"no \"None\"", regression_no_none},
+        {"fewer items than a loop: one closed ring, blanks as empty panels", regression_closed_ring},
+        {"panel corner marks on by default, switched live", regression_corner_marks},
         {"the selection through the loops", test_spiral_selection},
         {"health orbs hidden and restored on every path", test_health_hidden},
         {"the slow-down ramp and ease back", test_slow_down},
