@@ -2661,13 +2661,15 @@ void regression_defaults() {
     CHECK(clockwise != nullptr && clockwise->kind == spiral::json::Value::Kind::Bool && !clockwise->boolean);
     const spiral::json::Value* grows = value("spiral_grows", "default");
     CHECK(grows != nullptr && grows->string == "outward");
+    const spiral::json::Value* marks = value("corner_marks", "default");
+    CHECK(marks != nullptr && marks->kind == spiral::json::Value::Kind::Bool && marks->boolean);
     const spiral::json::Value* motion = value("spiral_motion", "default");
     CHECK(motion != nullptr && motion->string == "continuous");
     const spiral::json::Value* low = value("scale", "min");
     const spiral::json::Value* high = value("scale", "max");
     CHECK(low != nullptr && high != nullptr && low->number == 0.5 && high->number == 1.5);
     const spiral::Look look;
-    CHECK(!look.spiral.clockwise && look.outward && look.continuous && look.scale == 1.0f);
+    CHECK(!look.spiral.clockwise && look.outward && look.continuous && look.scale == 1.0f && look.glints);
     // Opened with them (the layer's options as the mod reads them).
     Fake f;
     set_up(f, true, false);

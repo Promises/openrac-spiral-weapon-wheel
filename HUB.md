@@ -46,6 +46,7 @@ name and ammo show in the round middle panel, and the health meter hides while t
 | Spiral motion | Continuous | Continuous, Loop steps | *Continuous*: the spiral follows the pointer. *Loop steps*: the pointer's whole loop shows, and the spiral turns to the next loop as the pointer crosses into it. |
 | Spiral grows | Outward | Outward, Inward | *Outward*: your quick select's ring is innermost and the rest spiral out (the later loops may run past the screen's edge). *Inward*: the quick select's ring is outermost and the rest spiral in, kept inside the screen. |
 | Spiral depth | 0.75 | 0 to 1 | How far in each slot is from the one before. |
+| Panel corner marks | On | On, Off | The little white L-shaped marks in two corners of each slot. Off: the slots without them. |
 | Click sound | Off | On, Off | A sound as the pointer moves to another item (a stand-in: Ratchet & Clank's quick select is silent). |
 
 ## Requirements

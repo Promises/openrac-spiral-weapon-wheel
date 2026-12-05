@@ -175,6 +175,13 @@
       "description": "How far in each slot is from the one before it: 11 pixels of a 720 pixel tall screen at the default 0.75 and below (the loops fill the screen), less above it (Prey Menu's fDepth, as its per-slot shrink), down to 5 at 1."
     },
     {
+      "key": "corner_marks",
+      "name": "Panel corner marks",
+      "type": "bool",
+      "default": true,
+      "description": "On (the game's own panels): each slot of the wheel has the little white L-shaped marks in two of its corners. Off: the slots without them."
+    },
+    {
       "key": "click",
       "name": "Click sound",
       "type": "bool",

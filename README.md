@@ -110,6 +110,7 @@ their own taste. No dependency on this mod is needed; without the wheel the fold
 | Spiral grows | Outward | *Outward* (as 1.0 and 1.1 had it): your quick select's ring is the innermost, the other items spiral further out. *Inward* (the design's drawing): the quick select's ring is outermost, the others spiral in. |
 | Spiral motion | Continuous | *Continuous*: the spiral follows the pointer (Prey Menu's way). Outward, the first loop (the quick select's) holds still while the pointer is on it, so all of it shows whole; past it the pointer sits in the middle of the ring, the 6 slots either side whole and fading beyond. *Loop steps*: the pointer's loop is shown whole, and the spiral eases to the next loop as the pointer crosses into it. Changed live. |
 | Spiral depth | 0.75 | How far in each slot is from the one before: the design's 11 pixels (of 720) at 0.75 and below, less above it, down to 5 at 1. |
+| Panel corner marks | On | The little white L-shaped marks in two corners of each slot (the game's own panel glint). Off: the slots without them. |
 | Click sound | off | A sound as the pointer moves to another item (Ratchet & Clank's quick select is silent; this is a stand-in). |
 
 ## Requirements

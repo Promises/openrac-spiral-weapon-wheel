@@ -227,6 +227,7 @@ void read_settings(openrac::Mod& mod) {
     w.look.spiral.depth = static_cast<float>(mod.setting<double>("depth"));
     w.look.continuous = mod.setting<std::string>("spiral_motion") != "loop_steps";
     w.look.outward = mod.setting<std::string>("spiral_grows") != "inward";
+    w.look.glints = mod.setting<bool>("corner_marks");
     w.toggle = mod.setting<std::string>("mode") == "toggle";
     w.ramp_frames = ramp_frames(mod.setting<std::string>("slowdown"));
     w.ease_back = mod.setting<bool>("ease_back");

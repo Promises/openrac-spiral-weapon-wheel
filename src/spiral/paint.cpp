@@ -204,7 +204,9 @@ struct Painter {
             ring(inner, outer, a0, a1, Art::White, s.wash, (s.selected ? look::kWashSelected : look::kWash) * alpha);
         }
         panel_above(inner, outer, a1, a0, alpha, s.flash, s.flash_u, s.flash_v);
-        glint(inner, outer, a1, a0, alpha);
+        if (f.glints) {
+            glint(inner, outer, a1, a0, alpha);
+        }
         frame(inner, outer, s.angle_deg, s.selected ? look::kFrameSelected : look::kFrame, alpha);
         // The glyph, upright at the panel's middle, the larger side the square's; its shadow first.
         if (!s.empty && s.glyph != 0 && s.glyph_width > 0 && s.glyph_height > 0) {

@@ -669,6 +669,23 @@ void test_panel() {
         }
         CHECK(scan == 48 && vignette == 48 && glints == 1 && flash == 48);
     }
+    // (1.6.0, "Panel corner marks" off) The slots without their glint, nothing else of them changed;
+    // the middle disc keeps its own.
+    {
+        spiral::Frame off = f;
+        off.glints = false;
+        int on_glints = 0, off_glints = 0;
+        const std::vector<spiral::Quad> with = spiral::paint(f), without = spiral::paint(off);
+        for (const spiral::Quad& q : with) {
+            on_glints += q.art == spiral::Art::Image && q.image == 12;
+        }
+        for (const spiral::Quad& q : without) {
+            off_glints += q.art == spiral::Art::Image && q.image == 12;
+        }
+        // Each slot's glint is a few arc pieces; off, exactly those go.
+        CHECK(off_glints == 1 && on_glints >= 1 + static_cast<int>(f.slots.size()));
+        CHECK(with.size() - without.size() == static_cast<std::size_t>(on_glints - off_glints));
+    }
     // The vignette of a panel at the top of the wheel: its picture's left at the counter-clockwise
     // side (screen left there), its top at the outer edge.
     for (const spiral::Slot& sl : f.slots) {

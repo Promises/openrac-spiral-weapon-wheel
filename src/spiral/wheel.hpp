@@ -98,6 +98,7 @@ struct Frame {
     float centre_y = 0;       // the wheel's middle below the screen's (negative: above)
     float lines = 448.0f;     // the game's lines a screen height (look.hpp: NTSC 416, PAL 448)
     PanelArt art;             // the panel's pictures (the layer's)
+    bool glints = true;       // the panels' corner glints (Look::glints)
     // The middle disc's flash of static (as a slot's).
     float centre_flash = 0;
     int centre_flash_u = 0, centre_flash_v = 0;
@@ -124,6 +125,9 @@ struct Look {
     // first loop, the game's quick select's home ring, innermost, the later loops further out.
     // Inward (the design's drawing): the first loop outermost, the later loops further in.
     bool outward = true;
+    // The glint in each panel's corners (the game's two L-shaped lines; "Panel corner marks"). Off
+    // (1.6.0, issue #2): the panels without it.
+    bool glints = true;
 };
 
 // Continuous motion: where the pointer sits in the 12 slots shown whole (6: the 6 before it and
@@ -163,6 +167,8 @@ public:
     void advance(float seconds);
     // The spiral's motion, changed while open (the setting is read live).
     void set_continuous(bool continuous);
+    // The panels' corner glints (Look::glints), changed while open.
+    void set_glints(bool on) { m_look.glints = on; }
     // The flashes of static (look.hpp), a game frame on: each panel's chance, each flash's timer.
     // `seed` starts the wheel's own random numbers (the tests'); the layer gives a new one each
     // opening.

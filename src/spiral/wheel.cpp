@@ -312,6 +312,7 @@ Frame Wheel::frame() const {
     const Options o = spiral_options();
     const Pointer p = pointer(n, m_input, o);
     f.unit = m_look.scale * m_anim * look::kFit / look::kDesignHeight;
+    f.glints = m_look.glints;
     f.centre_y = look::kCentreY * f.unit;
     f.pointer_deg = p.angle_deg;
     f.selected = p.selected;

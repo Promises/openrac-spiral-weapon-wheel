@@ -258,6 +258,7 @@ public:
     void set_wheel_options(const WheelOptions& options) {
         m_wheel_options = options;
         m_wheel.set_continuous(options.look.continuous);
+        m_wheel.set_glints(options.look.glints);
     }
     const WheelOptions& wheel_options() const { return m_wheel_options; }
     // The level whose program is loaded (-1: none): its addresses, again only when it changed.
