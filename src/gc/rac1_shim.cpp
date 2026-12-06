@@ -248,7 +248,7 @@ void Shim::connect(int level) {
           &Disc::mode_freeze_info, &Disc::bolts,
           &Disc::quick_swap_item, &Disc::last_weapon, &Disc::level_index, &Disc::event_frames, &Disc::game_mode,
           &Disc::frame_scale, &Disc::item_available, &Disc::weapon_cells, &Disc::gadget_cells, &Disc::hud_state,
-          &Disc::effect_textures, &Disc::texture_payload}) {
+          &Disc::effect_textures, &Disc::texture_payload, &Disc::font_normal, &Disc::font_small, &Disc::font_large}) {
         l.at.*f = exe(d.*f);
     }
     if (level >= 0) {

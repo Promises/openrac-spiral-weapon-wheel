@@ -161,8 +161,14 @@ struct Game {
     std::function<void(int, int, std::uint32_t, const char*, int)> font_print_center_small;
     std::function<void(int, int, std::uint32_t, const char*, int)> font_print_center_large;
     // A text's width in the game's 2D units in its font of that size (measure_text_width_regular,
-    // _small: names_ntsc.tsv); unset: unknown.
+    // _small, and since 1.6.2 _large: names_ntsc.tsv); unset: unknown.
     std::function<int(TextSize, const char*)> text_width;
+    // (1.6.2) DrawTexturedQuad(x, y, w, h, u, v, uw, vh, rgba, tex): a w x h rectangle at (x, y)
+    // (the game's 2D units), textured from (u, v), uw x vh texels of tex (a TEX0), in rgba; and
+    // GetEffectTex(n): effect texture n's TEX0 (the fonts' 1, 2, 3). Both set: the middle's text
+    // can be drawn at any size, glyph by glyph as FontPrint draws it; unset: the prints' sizes only.
+    std::function<void(int, int, int, int, int, int, int, int, std::uint64_t, std::uint64_t)> draw_textured_quad;
+    std::function<std::uint64_t(int)> effect_texture;
     // The text centred across at x, its top at y, in the game's font of that size.
     void font_print(TextSize size, int x, int y, std::uint32_t colour, const char* text) const {
         const auto& f = size == TextSize::Small && font_print_center_small   ? font_print_center_small
@@ -338,13 +344,21 @@ public:
     bool owns_gold(std::int32_t id) const;
     // The middle's text (rac1_spiral.cpp): the room for a line at `y` (game units across), and the
     // lines (label, name, ammo) as they are drawn.
-    int centre_room(const spiral::Frame& f, float y) const;
+    int centre_room(const spiral::Frame& f, float y, float scale = 1.0f) const;
     struct CentreLine {
         TextSize size;
         std::string text;
         std::uint32_t colour;
         float y;  // its middle, screen heights from the screen's
+        // (1.6.2) Its size, 1 the font's own (kMinTextScale to 1): below 1 drawn glyph by glyph.
+        float scale = 1.0f;
     };
+    // (1.6.2) Whether the middle's text can be drawn at other sizes than the prints' (the game gives
+    // DrawTexturedQuad and GetEffectTex).
+    bool scalable_text() const { return game.draw_textured_quad && game.effect_texture; }
+    // (1.6.2) `text` in the game's font of `size` at `scale`, centred across at x, its middle at y
+    // (the game's 2D units), glyph by glyph as FontPrint draws it (its glyph table's cells).
+    void print_scaled(TextSize size, float x, float y, std::uint32_t colour, const std::string& text, float scale) const;
     std::vector<CentreLine> centre_lines(const spiral::Frame& f, const std::string& label, const std::string& name,
                                          const std::string& ammo, std::uint32_t ammo_colour,
                                          const std::string& wrap = std::string()) const;

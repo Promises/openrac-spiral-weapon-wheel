@@ -1042,15 +1042,20 @@ constexpr float kTextInk = 6.0f;
 constexpr float kLineGap = 6.0f;
 // The gold label's colour: the gold category's glyph tint (#EFCFAA), as the game's text colours it.
 constexpr std::uint32_t kGoldLabel = 0x80AACFEFu;
+// (1.6.2) The smallest a line of the middle's text is drawn to fit the disc: 0.6 of the font's own
+// size (a glyph 9.6 units, about the size of the HUD's bolt count's digits); below it, cut.
+constexpr float kMinTextScale = 0.6f;
+// A glyph's cell in a font's texture and on the screen at size 1 (FontPrint's 16 x 16 quads).
+constexpr float kGlyphCell = 16.0f;
 
 
 // (the mod's) The room for a line of text in the middle disc at `y` (its middle, screen heights),
 // in the game's 2D units across (384 a screen height: 512 over the 4:3 picture): the disc's chord
 // at the line's ink (kTextInk either side of its middle: the narrower of its top and bottom), less
 // the margin either side.
-int Shim::centre_room(const spiral::Frame& f, float y) const {
+int Shim::centre_room(const spiral::Frame& f, float y, float scale) const {
     const float inner = (spiral::look::kCentreRadius - spiral::look::kFrameCentre[0].width * 0.5f) * f.unit;
-    const float dy = std::fabs(y - f.centre_y) + kTextInk / kScreenHeight;
+    const float dy = std::fabs(y - f.centre_y) + kTextInk * scale / kScreenHeight;
     const float chord = dy < inner ? std::sqrt(inner * inner - dy * dy) : 0.0f;
     return static_cast<int>(2.0f * std::max(0.0f, chord - kNameMargin * f.unit) * kAcrossPerHeight);
 }
@@ -1058,10 +1063,13 @@ int Shim::centre_room(const spiral::Frame& f, float y) const {
 // (the mod's) The middle's lines: the gold label (if any), the name, the ammo (if any), each a
 // game line (16 units: the game draws all three fonts at 16), kLineGap apart, centred in the disc
 // as one block. The name: the normal font, else the small, else wrapped at a word onto two lines
-// (normal, else small), else at its icon pack's hint (normal, else small), else the small cut
-// with "..."; the ammo the large font, else the normal,
-// else the small, else cut. Each line fits the disc's chord at it (centre_room), by the game's own
-// measure. Without the measure, the first choice.
+// (normal, else small), else at its icon pack's hint (normal, else small); (1.6.2) else the normal
+// font smaller, on one line, else on its two (the word's, the hint's), down to kMinTextScale; else
+// the smallest cut with "...". The label (small) and the ammo (large) as printed, else (1.6.2)
+// smaller, down to kMinTextScale, else cut there. Each line fits the disc's chord at it
+// (centre_room, at its size), by the game's own measure. Without the measure, the first choice;
+// without DrawTexturedQuad (scalable_text), the prints' sizes only, as 1.6.1 had them (the ammo
+// the large font, else the normal, else the small, else cut).
 std::vector<std::string> wrap_hint(const std::string& hint, const std::string& name) {
     // The hint's lines (split at each "|"), when the name is the hint without its "|"s, or without
     // them and a hyphen written before one ("Hydro-|displacer" is "Hydrodisplacer"); else none.
@@ -1089,27 +1097,51 @@ std::vector<std::string> wrap_hint(const std::string& hint, const std::string& n
 
 std::vector<Shim::CentreLine> Shim::centre_lines(const spiral::Frame& f, const std::string& label, const std::string& name,
                                                  const std::string& ammo, std::uint32_t ammo_colour, const std::string& wrap) const {
-    auto fits = [&](TextSize size, const std::string& text, float y) {
-        return !game.text_width || game.text_width(size, text.c_str()) <= centre_room(f, y);
+    auto fits = [&](TextSize size, const std::string& text, float y, float scale = 1.0f) {
+        return !game.text_width ||
+               static_cast<float>(game.text_width(size, text.c_str())) * scale <= static_cast<float>(centre_room(f, y, scale));
     };
-    auto cut = [&](TextSize size, std::string text, float y) {
+    // (1.6.2) The largest size it fits at at y: 1 when it fits as printed, else (the text scalable)
+    // the disc's room over its width, no less than kMinTextScale; 0 when it does not fit even so.
+    auto fit_scale = [&](TextSize size, const std::string& text, float y) {
         if (fits(size, text, y)) {
+            return 1.0f;
+        }
+        if (!scalable_text() || !game.text_width) {
+            return 0.0f;
+        }
+        const float width = static_cast<float>(game.text_width(size, text.c_str()));
+        float scale = 1.0f;
+        // The room grows as the line's ink shrinks: a few rounds settle it.
+        for (int round = 0; round < 4; ++round) {
+            scale = std::min(1.0f, static_cast<float>(centre_room(f, y, scale)) / width);
+        }
+        while (scale >= kMinTextScale && !fits(size, text, y, scale)) {
+            scale -= 0.01f;
+        }
+        return scale >= kMinTextScale ? scale : 0.0f;
+    };
+    auto cut = [&](TextSize size, std::string text, float y, float scale) {
+        if (fits(size, text, y, scale)) {
             return text;
         }
         while (!text.empty()) {
             text.pop_back();
-            if (fits(size, text + "...", y)) {
+            if (fits(size, text + "...", y, scale)) {
                 return text + "...";
             }
         }
         return std::string("...");
     };
+    // A line no size fits: at the smallest (as printed, the text not scalable), cut.
+    const float least = scalable_text() ? kMinTextScale : 1.0f;
     struct Choice {
         TextSize size;
         std::vector<std::string> lines;
         bool cut;
+        bool scaled;  // (1.6.2) each line at the size it fits at, down to kMinTextScale
     };
-    std::vector<Choice> choices = {{TextSize::Normal, {name}, false}, {TextSize::Small, {name}, false}};
+    std::vector<Choice> choices = {{TextSize::Normal, {name}, false, false}, {TextSize::Small, {name}, false, false}};
     // The word boundary nearest the middle.
     std::size_t split = std::string::npos;
     for (std::size_t i = 0; i < name.size(); ++i) {
@@ -1119,18 +1151,29 @@ std::vector<Shim::CentreLine> Shim::centre_lines(const spiral::Frame& f, const s
             split = i;
         }
     }
+    std::vector<std::string> two;
     if (split != std::string::npos) {
-        const std::vector<std::string> two = {name.substr(0, split), name.substr(split + 1)};
-        choices.push_back({TextSize::Normal, two, false});
-        choices.push_back({TextSize::Small, two, false});
+        two = {name.substr(0, split), name.substr(split + 1)};
+        choices.push_back({TextSize::Normal, two, false, false});
+        choices.push_back({TextSize::Small, two, false, false});
     }
     // An icon pack's hint where the name breaks (a long single word: "Hydro-|displacer").
     const std::vector<std::string> hinted = wrap_hint(wrap, name);
     if (!hinted.empty()) {
-        choices.push_back({TextSize::Normal, hinted, false});
-        choices.push_back({TextSize::Small, hinted, false});
+        choices.push_back({TextSize::Normal, hinted, false, false});
+        choices.push_back({TextSize::Small, hinted, false, false});
     }
-    choices.push_back({TextSize::Small, {name}, true});
+    // (1.6.2) Then smaller than printed, the name on one line, else on its two.
+    if (scalable_text()) {
+        choices.push_back({TextSize::Normal, {name}, false, true});
+        if (!two.empty()) {
+            choices.push_back({TextSize::Normal, two, false, true});
+        }
+        if (!hinted.empty()) {
+            choices.push_back({TextSize::Normal, hinted, false, true});
+        }
+    }
+    choices.push_back({TextSize::Small, {name}, true, false});
     for (std::size_t c = 0; c < choices.size(); ++c) {
         const Choice& choice = choices[c];
         enum class Role { Label, Name, Ammo };
@@ -1155,21 +1198,66 @@ std::vector<Shim::CentreLine> Shim::centre_lines(const spiral::Frame& f, const s
             CentreLine& line = lines[i];
             line.y = at[i];
             if (roles[i] == Role::Name && !choice.cut) {
-                ok = ok && fits(line.size, line.text, line.y);
+                // As printed, or (a scaled choice) at the size it fits at.
+                line.scale = choice.scaled ? fit_scale(line.size, line.text, line.y) : (fits(line.size, line.text, line.y) ? 1.0f : 0.0f);
+                ok = ok && line.scale > 0.0f;
                 continue;
             }
-            if (roles[i] == Role::Ammo) {
+            if (roles[i] == Role::Ammo && !scalable_text()) {
+                // The prints' sizes only (1.6.1): the large font, else the normal, else the small.
                 line.size = fits(TextSize::Large, line.text, line.y)    ? TextSize::Large
                             : fits(TextSize::Normal, line.text, line.y) ? TextSize::Normal
                                                                          : TextSize::Small;
             }
-            line.text = cut(line.size, line.text, line.y);
+            // The label and the ammo (and a cut name): at the size it fits at, else the smallest, cut.
+            const float scale = choice.cut ? 0.0f : fit_scale(line.size, line.text, line.y);
+            line.scale = scale > 0.0f ? scale : least;
+            line.text = cut(line.size, line.text, line.y, line.scale);
         }
         if (ok || c + 1 == choices.size()) {
             return lines;
         }
     }
     return {};
+}
+
+void Shim::print_scaled(TextSize size, float x, float y, std::uint32_t colour, const std::string& text, float scale) const {
+    const Memory& m = game.memory;
+    const Disc& a = m_level.at;
+    const std::uint32_t table = size == TextSize::Small ? a.font_small : size == TextSize::Large ? a.font_large : a.font_normal;
+    // The glyph table in game memory (256 characters of 4 bytes), or nothing to draw from.
+    if (!scalable_text() || m.base == nullptr || table == 0 || table + 4u * 256u > 0x02000000u) {
+        return;
+    }
+    const std::uint64_t texture = game.effect_texture(size == TextSize::Small ? 2 : size == TextSize::Large ? 3 : 1);
+    // A character FontPrint draws (the printable ones; the mod's names and ammo have no others).
+    auto drawable = [](unsigned char c) { return c >= 32 && c <= 126; };
+    float width = 0.0f;
+    for (const char ch : text) {
+        const auto c = static_cast<unsigned char>(ch);
+        width += drawable(c) ? static_cast<float>(m.read<std::int8_t>(table + 4u * c + 3u)) * scale : 0.0f;
+    }
+    // Each glyph's place from the line's start in floats, rounded once: no drift along the line.
+    const float cell = kGlyphCell * scale;
+    const int side = std::max(1, static_cast<int>(std::lround(cell)));
+    const float top = y - cell * 0.5f;
+    float at = x - width * 0.5f;
+    for (const char ch : text) {
+        const auto c = static_cast<unsigned char>(ch);
+        const std::uint32_t glyph = table + 4u * c;
+        const std::int8_t advance = m.read<std::int8_t>(glyph + 3u);
+        // As FontPrint: no glyph without an advance, and the space only moves on.
+        if (!drawable(c) || advance == 0) {
+            continue;
+        }
+        if (c != ' ') {
+            game.draw_textured_quad(static_cast<int>(std::lround(at)),
+                                    static_cast<int>(std::lround(top + static_cast<float>(m.read<std::int8_t>(glyph + 2u)) * scale)),
+                                    side, side, m.read<std::uint8_t>(glyph), m.read<std::uint8_t>(glyph + 1u),
+                                    static_cast<int>(kGlyphCell), static_cast<int>(kGlyphCell), colour, texture);
+        }
+        at += static_cast<float>(advance) * scale;
+    }
 }
 
 // The record's draw (in the world's picture, the game's 2D): the items' icons on the spiral and the
@@ -1198,9 +1286,17 @@ int Shim::spiral_draw(std::uint8_t* record) {
     // the selection.
     if (m_wheel.is_item(f.selected)) {
         const float opacity = open * pick;
-        auto line = [&](TextSize size, int height, float y, std::uint32_t colour, const std::string& text) {
+        auto line = [&](TextSize size, int height, float y, std::uint32_t colour, const std::string& text, float scale) {
             const std::uint32_t c = tween_colour(colour & 0x00FFFFFFu, colour, opacity);
             const std::uint32_t shadow = tween_colour(0u, colour & 0xFF000000u, opacity);
+            // (1.6.2) Smaller than printed: glyph by glyph at its size, the shadow a unit down and right.
+            if (scale < 0.999f && scalable_text()) {
+                const float x = kScreenWidth * 0.5f;
+                const float middle = kScreenHeight * 0.5f + y * kScreenHeight;
+                print_scaled(size, x + 1.0f, middle + 1.0f, shadow, text, scale);
+                print_scaled(size, x, middle, c, text, scale);
+                return;
+            }
             const int top = game_y(y) - height / 2;
             game.font_print(size, game_x(0.0f) + 1, top + 1, shadow, text.c_str());
             game.font_print(size, game_x(0.0f), top, c, text.c_str());
@@ -1215,7 +1311,7 @@ int Shim::spiral_draw(std::uint8_t* record) {
         const std::vector<CentreLine> lines =
             centre_lines(f, gold ? gold_label(selected.id) : std::string(), name, ammo, empty ? kAmmoOut : kMenuBlue, selected.wrap);
         for (const CentreLine& l : lines) {
-            line(l.size, static_cast<int>(kLineUnits), l.y, l.colour, l.text);
+            line(l.size, static_cast<int>(kLineUnits), l.y, l.colour, l.text, l.scale);
         }
         // Once an opening, for each item pointed at: how its name was measured and fitted.
         if (game.text_width && !name.empty()) {
@@ -1225,15 +1321,17 @@ int Shim::spiral_draw(std::uint8_t* record) {
             const int small = game.text_width(TextSize::Small, name.c_str());
             int lines_of_name = 0;
             const char* font = "normal";
+            float name_scale = 1.0f;
             for (std::size_t i = (gold ? 1 : 0); i < lines.size() - (ammo.empty() ? 0 : 1); ++i) {
                 ++lines_of_name;
                 font = lines[i].size == TextSize::Small ? "small" : "normal";
+                name_scale = lines[i].scale;
             }
             std::snprintf(text, sizeof text,
                           "the name \"%s\": %d units normal, %d small (%.4f / %.4f screen heights), the disc's room at "
-                          "its middle %d units; drawn in %d line(s), %s",
+                          "its middle %d units; drawn in %d line(s), %s at %.2f",
                           name.c_str(), normal, small, normal / kAcrossPerHeight, small / kAcrossPerHeight,
-                          centre_room(f, f.centre_y), lines_of_name, font);
+                          centre_room(f, f.centre_y), lines_of_name, font, name_scale);
             log_once(key, text);
         }
     }

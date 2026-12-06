@@ -75,6 +75,12 @@ struct Text {
     gc::TextSize size = gc::TextSize::Normal;
 };
 
+// A DrawTexturedQuad call (1.6.2: the middle's text drawn smaller, glyph by glyph).
+struct TexturedQuad {
+    int x, y, w, h, u, v, uw, vh;
+    std::uint64_t rgba, tex;
+};
+
 // The fake game.
 struct Fake {
     std::vector<std::uint8_t> ram = std::vector<std::uint8_t>(kMemory, 0);
@@ -92,6 +98,7 @@ struct Fake {
     std::uint32_t tint = UINT32_MAX;
     std::vector<Sprite> sprites;
     std::vector<Text> texts;
+    std::vector<TexturedQuad> quads;
     std::vector<int> frames_drawn;
     int renders = 0;
     std::uint32_t next_text = kTexts;
@@ -1595,6 +1602,96 @@ void test_many_items() {
 // measure of "Suck Cannon" (111 units, its width in 1.1's capture, 227 of 785 pixels: wider than
 // the disc), the name goes to the small font if that fits, else onto two lines in the normal font;
 // a single long word ("Hydrodisplacer") to the small font, else is cut.
+// (1.6.2) The middle's text always inside the disc: every line, at every place a line can have (one
+// to four lines: the gold label, a name on one line or two, the ammo), drawn at the size it fits at
+// (0.6 of the font's own at least) rather than cut or over the rim; with the game's own measures
+// of Ratchet & Clank's names (the mod's log, NTSC), the label and three-digit ammo. The in-game
+// cases: "Gold" over "Morph-o-ray" (cut in 1.6.1, though the name fits alone) and "200/200" under
+// "Gold" "Blaster" (over the rim: the large font was measured as the normal). Drawn glyph by glyph
+// from the font's table, centred, each glyph a cell of the font's texture at that size.
+void test_centre_text_scaled() {
+    Fake f;
+    set_up(f, true, false);
+    open_hud(f);
+    play(f, 0x10);
+    const spiral::Frame frame = gc::shim().picture().frame;
+    // normal and small widths in units, from the game (the log's "the name ...: N units normal").
+    static const std::map<std::string, std::pair<int, int>> measured = {
+        {"Blaster", {62, 56}},          {"Bomb Glove", {105, 94}},   {"Devastator", {98, 87}},
+        {"Gadgetron PDA", {138, 121}},  {"Hologuise", {84, 78}},     {"Hydrodisplacer", {128, 115}},
+        {"Metal Detector", {133, 113}}, {"Morph-o-ray", {112, 101}}, {"Pyrocitor", {82, 73}},
+        {"Suck Cannon", {111, 99}},     {"Swingshot", {91, 83}},     {"Taunter", {69, 61}},
+        {"Trespasser", {97, 88}},       {"Visibomb Gun", {118, 106}}, {"Walloper", {74, 67}}};
+    gc::shim().game.text_width = [](gc::TextSize size, const char* text) {
+        const std::string t = text;
+        const auto it = measured.find(t);
+        if (it != measured.end() && size != gc::TextSize::Large) {
+            return size == gc::TextSize::Small ? it->second.second : it->second.first;
+        }
+        // Parts of names, the label and the ammo: 10 units a character, 9 small, 14 large.
+        return static_cast<int>(t.size()) * (size == gc::TextSize::Small ? 9 : size == gc::TextSize::Large ? 14 : 10);
+    };
+    // Without DrawTexturedQuad: the prints' sizes only (as 1.6.1), so the in-game cut is there.
+    {
+        auto cut = gc::shim().centre_lines(frame, "Gold", "Morph-o-ray", "", gc::kMenuBlue);
+        CHECK(cut.size() == 2u && cut[1].text.find("...") != std::string::npos);
+    }
+    gc::shim().game.draw_textured_quad = [](int x, int y, int w, int h, int u, int v, int uw, int vh, std::uint64_t rgba,
+                                            std::uint64_t tex) { g_fake->quads.push_back({x, y, w, h, u, v, uw, vh, rgba, tex}); };
+    gc::shim().game.effect_texture = [](int n) { return static_cast<std::uint64_t>(0x1000 + n); };
+    CHECK(gc::shim().scalable_text());
+    for (const auto& [name, widths] : measured) {
+        for (const bool gold : {false, true}) {
+            for (const char* ammo : {"", "8/8", "30/30", "100/100", "200/200"}) {
+                const auto lines = gc::shim().centre_lines(frame, gold ? "Gold" : "", name, ammo, gc::kMenuBlue);
+                CHECK(!lines.empty());
+                for (const auto& l : lines) {
+                    const float width = static_cast<float>(gc::shim().game.text_width(l.size, l.text.c_str())) * l.scale;
+                    if (!(l.scale >= 0.6f - 1e-6f && l.scale <= 1.0f && width <= static_cast<float>(gc::shim().centre_room(frame, l.y, l.scale)) &&
+                          l.text.find("...") == std::string::npos)) {
+                        std::fprintf(stderr, "%s%s %s: \"%s\" at %.2f, %.1f of %d units\n", gold ? "Gold " : "", name.c_str(), ammo,
+                                     l.text.c_str(), l.scale, width, gc::shim().centre_room(frame, l.y, l.scale));
+                        CHECK(false);
+                    }
+                }
+            }
+        }
+    }
+    // The in-game cases: the name whole, smaller; the ammo inside the rim, smaller.
+    auto morph = gc::shim().centre_lines(frame, "Gold", "Morph-o-ray", "", gc::kMenuBlue);
+    CHECK(morph.size() == 2u && morph[1].text == "Morph-o-ray" && morph[1].scale < 1.0f && morph[1].scale >= 0.6f);
+    auto blaster = gc::shim().centre_lines(frame, "Gold", "Blaster", "200/200", gc::kMenuBlue);
+    CHECK(blaster.size() == 3u && blaster[2].text == "200/200" && blaster[2].size == gc::TextSize::Large &&
+          blaster[2].scale < 1.0f && blaster[1].scale == 1.0f);
+    // A name that fits stays as printed (the game's own print, not glyph by glyph).
+    auto taunter = gc::shim().centre_lines(frame, "", "Taunter", "8/8", gc::kMenuBlue);
+    CHECK(taunter.size() == 2u && taunter[0].scale == 1.0f && taunter[1].scale == 1.0f);
+    // Too long for even the smallest size: cut there.
+    const std::string long_name(40, 'W');
+    auto too_long = gc::shim().centre_lines(frame, "", long_name, "", gc::kMenuBlue);
+    CHECK(too_long.size() == 1u && too_long[0].text.find("...") != std::string::npos && std::fabs(too_long[0].scale - 0.6f) < 1e-6f);
+    // Drawn: each glyph its table's cell at the size, from the line's start in floats, centred.
+    const gcw::Disc& d = f.d;
+    for (int c = 32; c < 127; ++c) {
+        const std::uint32_t g = d.font_normal + 4u * static_cast<std::uint32_t>(c);
+        f.wr<std::uint8_t>(g, static_cast<std::uint8_t>(c));
+        f.wr<std::uint8_t>(g + 1, 3);
+        f.wr<std::int8_t>(g + 2, 2);
+        f.wr<std::int8_t>(g + 3, 10);
+    }
+    f.quads.clear();
+    gc::shim().print_scaled(gc::TextSize::Normal, 256.0f, 200.0f, 0x80FFA888u, "AB C", 0.5f);
+    CHECK(f.quads.size() == 3u);  // the space only moves on
+    if (f.quads.size() == 3u) {
+        // 4 characters of 10 at 0.5: 20 across, from 246; each 8 square, its top 200 - 4 + 2 * 0.5.
+        CHECK(f.quads[0].x == 246 && f.quads[1].x == 251 && f.quads[2].x == 261);
+        for (const TexturedQuad& q : f.quads) {
+            CHECK(q.w == 8 && q.h == 8 && q.uw == 16 && q.vh == 16 && q.v == 3 && q.y == 197 && q.tex == 0x1001 && q.rgba == 0x80FFA888u);
+        }
+        CHECK(f.quads[0].u == 'A' && f.quads[2].u == 'C');
+    }
+}
+
 void test_text_fit() {
     Fake f;
     set_up(f, true, false);
@@ -3023,6 +3120,7 @@ int run_regressions() {
         {"the glyphs from memory without disc data", test_glyph_capture},
         {"the gold label", test_gold_label},
         {"the middle's text fit", test_text_fit},
+        {"the middle's text scaled to fit the disc", test_centre_text_scaled},
         {"the panel textures", test_panel_art},
         {"any number of items", test_many_items},
         {"the logging", regression_logging},
@@ -3061,6 +3159,7 @@ int main(int argc, char** argv) {
     test_panel_art();
     test_many_items();
     test_text_fit();
+    test_centre_text_scaled();
     test_gold_label();
     test_paused_path();
     test_health_hidden();

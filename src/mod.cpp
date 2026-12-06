@@ -304,19 +304,37 @@ void connect_game(openrac::Mod& mod, bool ntsc) {
             };
         }
     }
-    // The game's text widths (measure_text_width_regular, _small), the text on the game's stack.
+    // The game's text widths (measure_text_width_regular, _small, and (1.6.2) _large: the large
+    // font has its own glyph table, wider than the normal's), the text on the game's stack.
     {
         using Width = int (*)(int, int);
         const auto regular = optional_function<Width>(mod, n.text_width_regular);
         const auto small = optional_function<Width>(mod, n.text_width_small);
+        const auto large = optional_function<Width>(mod, n.text_width_large);
         if (regular && small) {
-            g.text_width = [m, regular, small](gc::TextSize size, const char* text) {
+            g.text_width = [m, regular, small, large](gc::TextSize size, const char* text) {
                 const std::size_t length = std::strlen(text) + 1;
                 const openrac::StackFrame frame(*m, static_cast<std::uint32_t>(length));
                 std::memcpy(m->memory().pointer(frame.address()), text, length);
                 const int address = static_cast<int>(frame.address());
-                return size == gc::TextSize::Small ? small(address, -1) : regular(address, -1);
+                if (size == gc::TextSize::Small) {
+                    return small(address, -1);
+                }
+                return size == gc::TextSize::Large && large ? large(address, -1) : regular(address, -1);
             };
+        }
+    }
+    // (1.6.2) DrawTexturedQuad and GetEffectTex: the middle's text drawn smaller to fit the disc,
+    // glyph by glyph from the fonts' own cells.
+    {
+        using Quad = void (*)(int, int, int, int, int, int, int, int, unsigned long long, unsigned long long);
+        using Effect = unsigned long long (*)(int);
+        const auto quad = optional_function<Quad>(mod, n.draw_textured_quad);
+        const auto effect = optional_function<Effect>(mod, n.effect_texture);
+        if (quad && effect) {
+            g.draw_textured_quad = [quad](int x, int y, int w, int h, int u, int v, int uw, int vh, std::uint64_t rgba,
+                                          std::uint64_t tex) { quad(x, y, w, h, u, v, uw, vh, rgba, tex); };
+            g.effect_texture = [effect](int index) { return static_cast<std::uint64_t>(effect(index)); };
         }
     }
     const auto msg = mod.required_function<int (*)(int)>(n.msg_string);

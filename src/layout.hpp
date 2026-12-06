@@ -153,6 +153,12 @@ struct Disc {
     // in CSM1 order, alpha 0x80 opaque.
     std::uint32_t effect_textures;
     std::uint32_t texture_payload;
+    // The fonts' glyph tables (normal_font_metrics, small_font_metrics, large_font_metrics): 4 bytes
+    // a character, {u, v, top (s8), advance (s8)}, each glyph a 16 x 16 cell of its font's effect
+    // texture (GetEffectTex 1, 2, 3; draw.c FontPrintCenter, ...Small, ...Large).
+    std::uint32_t font_normal;
+    std::uint32_t font_small;
+    std::uint32_t font_large;
     // --- Level 0's data ---
     std::uint32_t item_defs;
     std::uint32_t item_price;
@@ -209,6 +215,9 @@ inline Disc disc_for(bool ntsc) {
         d.hud_state = 0x0019A3E8u;  // names_ntsc.tsv: hud_state at US 0x0019A3E8
         d.effect_textures = 0x0018D440u;  // names_ntsc.tsv: effect_texture_definitions at US 0x0018D440
         d.texture_payload = 0x0015F460u;  // level_texture_payload_address at US 0x0015F460
+        d.font_normal = 0x001DF050u;  // the NTSC decomp's font_metrics.h: D_001DF050, D_001DF3F0, D_001DF790
+        d.font_small = 0x001DF3F0u;
+        d.font_large = 0x001DF790u;
         d.item_defs = 0x00179AC0u;
         d.item_price = 0x001C40B0u;
         d.slot_tables = 0x0015FAC0u;
@@ -259,6 +268,9 @@ inline Disc disc_for(bool ntsc) {
         d.hud_state = 0x0019A4E8u;  // hud_state D_0019A4E8
         d.effect_textures = 0x0018D540u;  // effect_texture_definitions D_0018D540
         d.texture_payload = 0x0015F560u;  // level_texture_payload_address D_0015F560
+        d.font_normal = 0x001DF3D0u;  // normal_font_metrics, small_, large_: D_001DF3D0, D_001DF770, D_001DFB10
+        d.font_small = 0x001DF770u;
+        d.font_large = 0x001DFB10u;
         d.item_defs = 0x00179BC0u;
         d.item_price = 0x001C43B0u;
         d.slot_tables = 0x0015FB78u;
@@ -398,6 +410,12 @@ struct FunctionNames {
     // measure_text_width_regular and measure_text_width_small (optional).
     const char* text_width_regular;
     const char* text_width_small;
+    // (1.6.2) measure_text_width_large, DrawTexturedQuad and GetEffectTex (optional: the middle's
+    // text then has only the three sizes of the game's prints, and the large one is measured as the
+    // normal).
+    const char* text_width_large;
+    const char* draw_textured_quad;
+    const char* effect_texture;
 };
 
 inline FunctionNames function_names(bool ntsc) {
@@ -409,7 +427,8 @@ inline FunctionNames function_names(bool ntsc) {
                 "FUN_001f39d0", "FUN_0022db10",
                 "FUN_001f9988", "FUN_001f9e90", "FUN_001fa688", "FUN_001fa5c8", "FUN_001fa610",
                 "FUN_001fa580", "FUN_001f9de0", "FUN_001f9dc8", "func_001FA6C0", "FUN_001fa6d0",
-                "FUN_001f6b88", "FUN_001f6c20", "FUN_001f6250", "FUN_001f6270"};
+                "FUN_001f6b88", "FUN_001f6c20", "FUN_001f6250", "FUN_001f6270",
+                "FUN_001f6290", "FUN_001f5450", "FUN_001f44b8"};
     }
     return {"func_001FBC80", "func_L00_0023B610", "func_001FE6C0", "func_00216F28", "func_00216EF0",
             "func_0012E528", "func_0012E558", "func_0012DDC0", "func_00200468", "func_00200198",
@@ -418,7 +437,8 @@ inline FunctionNames function_names(bool ntsc) {
             "func_001F3D78", "func_0022EE28",
             "func_001F9B50", "func_001FA058", "func_001FA850", "func_001FA790", "func_001FA7D8",
             "func_001FA748", "func_001F9FA8", "func_001F9F90", "func_001FA888", "func_001FA898",
-            "func_001F6F40", "func_001F6FD8", "func_001F6600", "func_001F6620"};
+            "func_001F6F40", "func_001F6FD8", "func_001F6600", "func_001F6620",
+            "func_001F6640", "func_001F5800", "func_001F4868"};
 }
 
 }  // namespace gc_weapon_wheel
