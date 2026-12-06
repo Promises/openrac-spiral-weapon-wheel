@@ -312,6 +312,7 @@ fails by name.
 | No "None" | 1.1.0 | `regression_no_none` |
 | Fewer items than a loop: one closed ring of 12 at one radius, the blanks as empty panels (never selected, no icon, no number) | 1.6.0 | `regression_closed_ring` |
 | Panel corner marks: on by default, switched live | 1.6.0 | `regression_corner_marks` |
+| Exactly 12 items: the same closed ring (no blanks, the stick's path 12 places); the spiral from 13 | 1.6.1 | `regression_full_ring` |
 | The selection through the loops | 1.0.0 | `test_spiral_selection` |
 | Health orbs hidden and restored on every path | 1.1.1 | `test_health_hidden` |
 | The slow-down ramp and "Ease back on close" | 1.0.x | `test_slow_down` |

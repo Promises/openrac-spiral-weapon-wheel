@@ -394,12 +394,32 @@ void test_wheel_frame() {
 // (1.6.0) Fewer items than a loop: one closed ring of 12, the blanks after the last item drawn as
 // empty panels round to item 0, every slot at one radius (the loop's middle, 284 - 11 * 5.5);
 // never selected, no icon, no number; the stick, the d-pad, the quick select's numbers and the
-// pointed-at item as before. 12 items or more: the spiral as before (no blank in the first loop).
+// pointed-at item as before. (1.6.1) Exactly 12 items: the same closed ring with no blanks, the
+// stick's path 12 places (one turn); 13 or more: the spiral as 1.6.0 had it.
 void test_closed_ring() {
+    // The pointer: Prey Menu's count with "None" (12 items, 24 places) unless full_ring.
+    {
+        spiral::Options prey, ours;
+        ours.full_ring = true;
+        CHECK(spiral::pointer(12, 0.0f, prey).total == 24 && spiral::pointer(12, 0.0f, prey).spiral);
+        const spiral::Pointer p12 = spiral::pointer(12, 0.0f, ours);
+        CHECK(p12.total == 12 && p12.blanks == 0 && !p12.spiral);
+        for (const int n : {1, 11, 13, 24, 30}) {
+            const spiral::Pointer a = spiral::pointer(n, 0.7f, prey), b = spiral::pointer(n, 0.7f, ours);
+            CHECK(a.total == b.total && a.blanks == b.blanks && a.spiral == b.spiral && a.index == b.index);
+        }
+        // A whole turn of the stick (2 pi) is the 12 places: back on the same item.
+        for (int k = 0; k < 12; ++k) {
+            const float in = static_cast<float>(k) * spiral::kSlotRadians;
+            CHECK(spiral::pointer(12, in, ours).selected == k);
+            CHECK(spiral::pointer(12, in + 2.0f * spiral::kPi, ours).selected == k);
+            CHECK(spiral::pointer(12, in - 2.0f * spiral::kPi, ours).selected == k);
+        }
+    }
     for (const bool outward : {true, false}) {
         for (const bool continuous : {true, false}) {
             for (const bool clockwise : {true, false}) {
-                for (const int n : {1, 2, 5, 10, 11, 12}) {
+                for (const int n : {1, 2, 5, 10, 11, 12, 13}) {
                     std::vector<spiral::Item> items(static_cast<std::size_t>(n));
                     for (int i = 0; i < n; ++i) {
                         items[static_cast<std::size_t>(i)].id = 0x40 + i;
@@ -416,37 +436,46 @@ void test_closed_ring() {
                     w.advance(1.0f);
                     const spiral::Frame f = w.frame();
                     CHECK(w.selected() == equipped && f.selected == equipped);
-                    std::vector<int> seen(12, 0);
+                    const bool ring = n <= 12;
+                    const int places = ring ? 12 : 24;  // the stick's path
+                    std::vector<int> seen(static_cast<std::size_t>(places), 0);
                     int empties = 0, chosen = 0;
+                    float least = 1e9f, most = 0.0f;
                     for (const spiral::Slot& sl : f.slots) {
-                        const int pos = sl.index >= 0 ? sl.index : 12 + sl.index;
-                        CHECK(pos >= 0 && pos < 12);
-                        if (pos >= 0 && pos < 12) {
+                        const int pos = sl.index >= 0 ? sl.index : places + sl.index;
+                        CHECK(pos >= 0 && pos < places);
+                        if (pos >= 0 && pos < places) {
                             ++seen[static_cast<std::size_t>(pos)];
                         }
+                        least = std::min(least, sl.radius);
+                        most = std::max(most, sl.radius);
                         // Item `pos` sits `pos` slots on from item 0, the way the wheel turns.
                         const float sign = clockwise ? -1.0f : 1.0f;
                         const float want = 90.0f + sign * 30.0f * static_cast<float>(pos);
                         CHECK(near(std::remainder(sl.angle_deg - want, 360.0f), 0.0f, 1e-2f));
-                        if (n < 12) {
+                        if (ring) {
                             CHECK(near(sl.radius, 284.0f - 11.0f * 5.5f));
                         }
                         CHECK(sl.empty == (sl.index < 0));
                         if (sl.empty) {
                             ++empties;
-                            CHECK(!sl.selected && sl.badge == 0 && sl.push == 0.0f && near(sl.opacity, 0.6f));
+                            CHECK(!sl.selected && sl.badge == 0 && sl.push == 0.0f);
+                            CHECK(ring ? near(sl.opacity, 0.6f) : sl.opacity <= 0.6f + 1e-6f);  // a spiral's fade
                         }
                         chosen += sl.selected;
                     }
-                    if (n < 12) {
-                        // Every one of the 12 places once: the ring is closed.
+                    if (ring) {
+                        // Every one of the 12 places once: the ring is closed (12 items: no blank).
                         for (int pos = 0; pos < 12; ++pos) {
                             CHECK(seen[static_cast<std::size_t>(pos)] == 1);
                         }
                         CHECK(empties == 12 - n && f.slots.size() == 12u);
                     } else {
-                        // A full first loop of items: no blank in it, the spiral as before.
-                        CHECK(empties == 0 && f.slots.size() == 12u);
+                        // 13: the spiral as 1.6.0 (the slots at their own radii, not one ring).
+                        for (const int c : seen) {
+                            CHECK(c <= 1);
+                        }
+                        CHECK(most - least > 11.0f);
                     }
                     CHECK(chosen == 1);
                     // Icons and numbers for the items only.
@@ -455,7 +484,7 @@ void test_closed_ring() {
                     for (const spiral::Icon& icon : f.icons) {
                         CHECK(icon.item >= 0 && icon.item < n);
                     }
-                    // The stick twice round (12 items: a path of 24, the spiral's), never exactly
+                    // The stick twice round (13 items: a path of 24, the spiral's), never exactly
                     // half way between two slots: pointed at a blank, nothing is (no item, no slot
                     // selected, no name); at an item, that item. Each item is reached.
                     std::vector<int> reached(static_cast<std::size_t>(n), 0);

@@ -2931,6 +2931,40 @@ void regression_closed_ring() {
     CHECK(d.step(1) && d.selected() == 0);
 }
 
+// (1.6.1) Exactly 12 items: the same closed ring at one radius, no blanks, a turn of the stick the
+// 12 places (on round to the same item); 13: the spiral (a second loop on the path).
+void regression_full_ring() {
+    for (const int n : {12, 13}) {
+        std::vector<spiral::Item> items(static_cast<std::size_t>(n));
+        for (int i = 0; i < n; ++i) {
+            items[static_cast<std::size_t>(i)].id = 0x40 + i;
+        }
+        items[0].equipped = true;
+        spiral::Wheel w;
+        w.open(items, spiral::Look{});
+        w.advance(1.0f);
+        const spiral::Frame f = w.frame();
+        bool one_radius = true;
+        int blanks = 0;
+        for (const spiral::Slot& sl : f.slots) {
+            one_radius = one_radius && std::fabs(sl.radius - f.slots.front().radius) < 1e-3f;
+            blanks += sl.empty;
+        }
+        const spiral::Pointer p = spiral::pointer(n, w.input(), w.spiral_options());
+        if (n == 12) {
+            CHECK(one_radius && blanks == 0 && static_cast<int>(f.slots.size()) == 12);
+            CHECK(p.total == 12 && !p.spiral);
+            // The d-pad from the last item: on to the first, no blank between.
+            for (int i = 0; i < 11; ++i) {
+                w.step(1);
+            }
+            CHECK(w.selected() == 11 && w.step(1) && w.selected() == 0);
+        } else {
+            CHECK(!one_radius && p.total == 24 && p.spiral);
+        }
+    }
+}
+
 // (1.6.0, issue #2) "Panel corner marks": on by default; off and on again while the wheel is open,
 // the picture's frame follows at once.
 void regression_corner_marks() {
@@ -2975,6 +3009,7 @@ int run_regressions() {
         {"no \"None\"", regression_no_none},
         {"fewer items than a loop: one closed ring, blanks as empty panels", regression_closed_ring},
         {"panel corner marks on by default, switched live", regression_corner_marks},
+        {"exactly 12 items: one closed ring, the spiral from 13", regression_full_ring},
         {"the selection through the loops", test_spiral_selection},
         {"health orbs hidden and restored on every path", test_health_hidden},
         {"the slow-down ramp and ease back", test_slow_down},

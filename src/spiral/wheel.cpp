@@ -200,6 +200,7 @@ bool Wheel::is_item(int index) const {
 Options Wheel::spiral_options() const {
     Options o = m_look.spiral;
     o.start_deg -= 30.0f * static_cast<float>(sign(o));
+    o.full_ring = true;  // (1.6.1) 12 items: one closed ring, the spiral from 13
     return o;
 }
 
@@ -362,7 +363,8 @@ Frame Wheel::frame() const {
     };
     const int last_loop_end = (n + kPerLoop - 1) / kPerLoop * kPerLoop;
     // (1.6.0) Fewer items than a loop (no spiral): one closed ring, every slot at the radius of the
-    // loop's middle, the blanks after the last item drawn as empty panels round to item 0.
+    // loop's middle, the blanks after the last item drawn as empty panels round to item 0; (1.6.1)
+    // exactly a loop of items too, with no blanks.
     const bool closed_ring = !p.spiral && n > 0;
     const float ring_radius = radius_at(static_cast<float>(kPerLoop - 1) * 0.5f);
     // Outward, whether a slot at k is drawn at all: in the fade and outside the middle disc.

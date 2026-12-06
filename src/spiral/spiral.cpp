@@ -23,6 +23,12 @@ Pointer pointer(int items, float input_rad, const Options& o) {
     p.total = (n + 1 + kPerLoop - 1) / kPerLoop * kPerLoop;
     p.blanks = p.total - n;
     p.spiral = n >= kPerLoop;
+    // (the mod's, 1.6.1) Exactly a loop of items: the loop alone, closed (Options::full_ring).
+    if (o.full_ring && n == kPerLoop) {
+        p.total = kPerLoop;
+        p.blanks = 0;
+        p.spiral = false;
+    }
     // _Prey+PointerIndexInput = PointerAngleInput * 1.9098593171.
     const float input = input_rad * kSlotsPerRadian;
     // _Prey+PointerIndex: the input (signed by the direction) less whole spirals, by two

@@ -32,6 +32,10 @@ struct Options {
     float start_deg = 90.0f;  // the first item's angle: 90 is 12 o'clock
     bool clockwise = false;
     float depth = 0.75f;      // 0 to 1
+    // (the mod's, 1.6.1) Exactly a loop of items is one closed ring: no "None" slot after them, so
+    // no second loop of blanks and no spiral (Prey Menu's TotalCount counts "None": 12 items make
+    // 24). Off: Prey Menu's own count, as PreyMenu.xml has it.
+    bool full_ring = false;
 };
 
 // ln_PreyMenu.txt: ClockwiseSign = 1 - 2 * bClockwise (1 counter-clockwise, -1 clockwise).
