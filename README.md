@@ -1,7 +1,8 @@
 # Spiral Weapon Wheel
 
-A native mod for [OpenRAC](https://github.com/OpenRAC/OpenRAC)'s port of Ratchet & Clank: a weapon
-wheel in the style of Prey (2017)'s favourites wheel. Its spiral comes from
+A native mod for [OpenRAC](https://github.com/OpenRAC/OpenRAC)'s ports of Ratchet & Clank and, since
+2.0.0, Ratchet & Clank: Going Commando: a weapon wheel in the style of Prey (2017)'s favourites
+wheel. Its spiral comes from
 [Prey Menu](https://www.nexusmods.com/newvegas/mods/94499) by KerosenileArsonist, a Fallout: New
 Vegas mod. Its look is Ratchet & Clank's own menu panels, bent around the spiral. The pause and the
 timing come from Going Commando's own quick select, whose decompiled code it runs.
@@ -95,7 +96,38 @@ their own taste. No dependency on this mod is needed; without the wheel the fold
   picking anything. There is no "None" slot.
 - **Double tap Triangle** for the quick swap to your previous weapon, as before.
 
+## In Going Commando (2.0.0)
+
+The same spiral replaces Going Commando's own quick select, in a look of its own after Going
+Commando's menus (the user's design "Going Commando · quick select"):
+
+- **Hold Triangle** as in the game: its own pause and timing are kept. The spiral picks; the
+  stick and the d-pad turn it, as in Ratchet & Clank.
+- **The items.** Your quick select's eight first, on their numbers (an empty slot between two of
+  them stays as an empty panel), then every other weapon and gadget you own from the pause menu's
+  Weapons and Gadgets pages, in their order. Items only used at their terminals (the
+  Electrolyzer, the Infiltrator) and the Items page's (boots, helmets, the Glider) are not on it.
+  Fewer than twelve items make one closed ring of twelve, as in Ratchet & Clank.
+- **What it shows.** Upright cut-corner panels along the spiral, with a band joining them; the
+  quick select's numbers on silver pills; the game's own icons, pale at a weapon's base version
+  and coloured once it is upgraded, as the game's Weapons menu draws them; under each weapon its
+  experience bar (orange to red while it gains experience, full when it has none left to earn),
+  under a gadget a plain tab; a weapon out of ammo on a red panel; the pointed-at item larger,
+  pushed out, in a pale frame with brackets; the one in hand in a bright frame. The name, ammo and
+  experience are in the middle panel; a long name shrinks or wraps to fit.
+- **The picture.** The game's own dimming is drawn under the panels, so they keep their colours;
+  the HUD's health band hides while the wheel is open, the ammo panel with it (the bolt counter
+  stays), and both come back as it closes.
+- **Picking.** Let go of Triangle to equip, as the game does: the item is loaded while you point
+  at it, and the pick waits for it.
+
+Going Commando NTSC-U v1.01 and v2.00 and PAL. Tested in game on NTSC-U v2.00; v1.01 and PAL use
+the same code at their own addresses (from OpenRAC's release tables) and have not been played.
+
 ## Settings
+
+In Going Commando the pause, its slow-down, the hold before it, the toggle mode and the corner
+marks are the game's own or not used: those settings show for Ratchet & Clank only.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -126,10 +158,15 @@ all merged into OpenRAC's develop but in no release yet:
 - and, so the Field of View stays as it is while the world holds,
   [OpenRAC#862](https://github.com/OpenRAC/OpenRAC/pull/862).
 
-A game without them refuses the mod and says why. `sdk.lock` pins the SDK of OpenRAC's develop at
-the commit that merged #865 (`7bc001c7c`, SDK 1.41.0), until a release has it.
+**In Going Commando** the mod needs the hook points `rac2.hud.quick_select.init`, `.update` and
+`.draw`, merged into OpenRAC's develop in
+[OpenRAC#1380](https://git.openrac.dev/OpenRAC/OpenRAC/pulls/1380) (19 December 2026), in no
+release yet: the launcher's dev channel in a build made after that.
 
-Ratchet & Clank PAL and NTSC-U.
+A game without them refuses the mod and says why. `sdk.lock` pins the SDK of OpenRAC's develop at
+the commit that merged #1380 (`48d084073`, mod interface 1.43), until an SDK release has it.
+
+Ratchet & Clank PAL and NTSC-U; Going Commando NTSC-U (v1.01, v2.00) and PAL.
 
 ## Compatibility
 
@@ -142,6 +179,29 @@ Ratchet & Clank PAL and NTSC-U.
 - **Enhanced Movement**: while the world holds, the camera does not move.
 
 ## How it works
+
+### Going Commando (`src/rac2/`, `src/spiral/gc_*`)
+
+The game keeps its own quick select: its pause (modal state 7), the opening, its timing and the
+closing of its HUD record. Three hook points take the record's functions:
+
+- `rac2.hud.quick_select.init`: the game's init, then the spiral opens with the items.
+- `rac2.hud.quick_select.update`: the game's update runs with the stick and the d-pad hidden from
+  it, so it only opens, times and closes the record; the spiral reads the pad, loads the pointed-at
+  item's class into the cache as the game does, and equips the pick as the record closes (the
+  hero's pending item and the game's use counts). The game's own ring stays down.
+- `rac2.hud.quick_select.draw`: in place of the game's: the items' icons (the game's HUD icons,
+  tinted with the game's version colour) and the middle's text (the game's small font, scaled where
+  the disc has the scaled print). The panels are the mod's overlay's, under the HUD
+  (`src/spiral/gc_paint.*`, from `gc_look.hpp`'s values, read off the design).
+
+The game's black tint over the whole screen (its "letterbox" level, which would darken the panels
+too) is kept at 0 while the spiral is open and drawn by the mod under its panels instead; the HUD's
+health band (a fade widget the pause keeps up) is hidden by its shown word and restored as the
+record closes. Every address is per disc, from OpenRAC's release names, and goes through the port's
+relocation.
+
+### Ratchet & Clank
 
 - **The pause** is Going Commando weapon wheel's, unchanged:
   - Going Commando's quick select gate and mode 7, copied from
@@ -376,6 +436,8 @@ The tests:
   - the slow-down into the pause and the ease back;
   - the pause from the hold to the release, the gate's conditions, taps, double taps and holds at
     each "Hold before pausing", 50/60 Hz, and the watchdogs.
+- The Going Commando layer (`src/rac2/`) has no fake-game test yet: it was checked in game on
+  NTSC-U v2.00 (scripted runs and play), the shared spiral and its painter by the tests above.
 - `src/icons_test.cpp`: the WAD reader, a level's HUD set from a synthetic data file, the JSON
   reader, icon packs (ICONS.md's example, bad entries, plain files, the order they count in, the
   pictures kept until a file changes), and the mod's own pack through the same loader: all 38
