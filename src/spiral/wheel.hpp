@@ -40,6 +40,14 @@ struct Item {
     std::string wrap;
     // Drawn as its gold version (the layer's: the player owns it).
     bool gold = false;
+    // (2.0.0, the Going Commando look) Its experience toward its next level, 0 to 1; below 0 none
+    // (a gadget: the plain tab under its panel).
+    float xp = -1.0f;
+    // (2.0.0) A weapon with no ammo left: its panel red.
+    bool out = false;
+    // (2.0.0) Its bar's colours, the game's (its experience meter's two: left and right), as
+    // 0xAARRGGBB with alpha 0 to 255; 0: the look's own.
+    std::uint32_t bar_from = 0, bar_to = 0;
 };
 
 // One slot as drawn (look.hpp): a menu panel bent into a sector of the spiral.
@@ -62,6 +70,11 @@ struct Slot {
     // Its flash of static now (look.hpp: 0 none to 1), and the noise's offset in texels.
     float flash = 0;
     int flash_u = 0, flash_v = 0;
+    // (2.0.0) Its item's: in hand, and its experience (Item::xp).
+    bool equipped = false;
+    float xp = -1.0f;
+    bool out = false;  // (2.0.0) Item::out
+    std::uint32_t bar_from = 0, bar_to = 0;  // (2.0.0) Item::bar_from, bar_to
 };
 
 // The pictures of the game's own menu panel (look.hpp) as the layer made them from the game's

@@ -58,7 +58,8 @@ set(gc_copied
   src/gc/gfx_render_frame_extra_layers.c
   src/gc/func_0029CE38.c)
 set(gc_layer src/gc/rac1_shim.cpp src/gc/rac1_spiral.cpp src/spiral/spiral.cpp src/spiral/wheel.cpp src/spiral/glyph.cpp
-  src/spiral/paint.cpp src/spiral/icon_packs.cpp src/spiral/json.cpp src/rac1/hud_set.cpp src/rac1/wad.cpp)
+  src/spiral/paint.cpp src/spiral/icon_packs.cpp src/spiral/json.cpp src/rac1/hud_set.cpp src/rac1/wad.cpp
+  src/spiral/gc_paint.cpp)
 set(gc_copied_options -w)
 if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
   list(APPEND gc_copied_options -Wno-int-conversion -Wno-incompatible-pointer-types)
@@ -79,7 +80,8 @@ set_source_files_properties(src/gc/level_update_game_frame_input.c PROPERTIES
 set_source_files_properties(src/gc/hero_update_button_hold_timers.c PROPERTIES
   COMPILE_DEFINITIONS GC_SHIM_HANDLES)
 
-openrac_add_mod(spiral_weapon_wheel MANIFEST openrac-mod.json SOURCES src/mod.cpp ${gc_layer} ${gc_copied})
+# (2.0.0) Going Commando's layer: the SDK's own (not in the tests' fake game).
+openrac_add_mod(spiral_weapon_wheel MANIFEST openrac-mod.json SOURCES src/mod.cpp src/rac2/quick_select.cpp ${gc_layer} ${gc_copied})
 target_compile_features(spiral_weapon_wheel PRIVATE cxx_std_17)
 target_include_directories(spiral_weapon_wheel PRIVATE src)
 # The notices of what is copied go in the package (and so the archive, which carries the files
