@@ -1,6 +1,9 @@
 {
-  "about": "The OpenRAC mod SDK this mod builds against: tools/fetch_sdk.py puts it in .sdk/, where CMakeLists.txt finds it. The mod needs mod interface 1.41 (pictures in a mod's overlay: OpenRAC pull request #865) and three hook points no OpenRAC release has yet (rac1.level.update_play, rac1.freeze.update, rac1.freeze.draw: pull request #863). It is the SDK's source at OpenRAC's develop commit 7bc001c7c, where #865, #863 and #862 are merged. To a release's url and sha256 once an OpenRAC release has them.",
-  "version": "1.41.0",
-  "git": "https://github.com/OpenRAC/OpenRAC",
-  "commit": "7bc001c7ce0882b4261dde64caa8c4834d1315c3"
+  "about": "The OpenRAC mod SDK this mod builds against, pinned by its commit: tools/fetch_sdk.py fetches that commit's sdk/ folder into .sdk/openrac-mod-sdk-<version>/, where CMakeLists.txt finds it. No SDK release has the three rac2 quick select hook points yet (OpenRAC pull request #1380), so this is OpenRAC's develop commit 48d084073, where they are merged (mod interface 1.43, past sdk-v1.42.4): 'version' only names the folder. To the first sdk-v release that has them (python3 tools/fetch_sdk.py --update) once there is one.",
+  "version": "1.43.0",
+  "git": [
+    "https://git.openrac.dev/OpenRAC/OpenRAC.git",
+    "https://github.com/OpenRAC/OpenRAC.git"
+  ],
+  "commit": "48d0840738de088c808c5c77f6d9bc5cb2c2890e"
 }
