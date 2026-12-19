@@ -1,6 +1,7 @@
 # Spiral Weapon Wheel
 
-Prey (2017)'s spiral weapon wheel for Ratchet & Clank, drawn as the game's own menu panels.
+Prey (2017)'s spiral weapon wheel for Ratchet & Clank, drawn as the game's own menu panels, and
+(new in 2.0.0) for Ratchet & Clank: Going Commando, in Going Commando's look.
 
 [Watch it in game on YouTube](https://youtu.be/TsFeHlWv1F8): opening on the quick select, turning
 through the loops, picking a weapon.
@@ -21,6 +22,17 @@ name and ammo show in the round middle panel, and the health meter hides while t
 
 ![The wheel as the mod draws it, with its own glyphs](docs/wheel.png)
 
+## In Going Commando
+
+The spiral replaces Going Commando's own quick select. Hold Triangle as in the game: its own pause
+and timing stay. Your quick select's eight come first, on their numbers, then every other weapon
+and gadget you own from the pause menu's Weapons and Gadgets pages; fewer than twelve make one
+closed ring. The slots are upright cut-corner panels along the spiral with the game's own icons,
+pale at a weapon's base version and coloured once it is upgraded; each weapon shows its experience
+bar, a weapon out of ammo sits on a red panel, and the one in hand has a bright frame. The middle
+shows the name, ammo and experience. The health band hides while the wheel is open. Let go of
+Triangle to equip.
+
 ## How to use it
 
 - **Hold Triangle** to open the wheel.
@@ -32,6 +44,9 @@ name and ammo show in the round middle panel, and the health meter hides while t
 - **Double-tap Triangle** for the quick swap to your previous weapon, as before.
 
 ## Settings
+
+In Going Commando the pause, its slow-down and ease back, the hold before it, Open and close, and
+Panel corner marks do not apply (the game's own pause and timing are kept).
 
 | Setting | Default | Choices | What it does |
 |---|---|---|---|
@@ -58,7 +73,11 @@ name and ammo show in the round middle panel, and the health meter hides while t
   [OpenRAC#862](https://github.com/OpenRAC/OpenRAC/pull/862) so the Field of View stays as it is
   while the world holds), merged but in no release yet. A game without them refuses the mod and
   says why.
-- **Ratchet & Clank**, PAL and NTSC-U.
+- **For Going Commando**: an OpenRAC launcher with the hook points `rac2.hud.quick_select.init`,
+  `.update` and `.draw` ([OpenRAC#1380](https://git.openrac.dev/OpenRAC/OpenRAC/pulls/1380),
+  merged into develop on 19 December 2026, in no release yet): the dev channel until then.
+- **Ratchet & Clank**, PAL and NTSC-U; **Going Commando**, NTSC-U (v1.01 and v2.00) and PAL.
+  Going Commando was tested on NTSC-U v2.00; v1.01 and PAL have not been played yet.
 - No other mods needed.
 
 ## Compatibility and known issues
