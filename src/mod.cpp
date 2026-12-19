@@ -28,9 +28,15 @@
 //   rac1.menu.item_grid.draw        the pause menu's item grid: the items' glyphs captured from the
 //                                   HUD's icons while its pages are certain
 // The first three need OpenRAC with those hook points; the pictures need mod interface 1.41.
+//
+// (2.0.0) Ratchet & Clank: Going Commando: the spiral in place of its own quick select, in the
+// Going Commando look (src/spiral/gc_look.hpp, gc_paint.*, the user's design), through three hook
+// points (rac2.hud.quick_select.init, .update, .draw; OpenRAC develop 48d084073):
+// src/rac2/quick_select.hpp.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <algorithm>
 #include <filesystem>
@@ -48,10 +54,13 @@
 #endif
 
 #include "openrac/games/rac1.hpp"
+#include "openrac/games/rac2.hpp"
 #include "openrac/mod.hpp"
 
 #include "gc/rac1_shim.hpp"
 #include "layout.hpp"
+#include "rac2/quick_select.hpp"
+#include "spiral/gc_paint.hpp"
 #include "spiral/paint.hpp"
 
 namespace {
@@ -59,10 +68,14 @@ namespace {
 namespace gcw = gc_weapon_wheel;
 namespace gc = gc_weapon_wheel::gc;
 namespace rac1 = openrac::rac1;
+namespace rac2 = openrac::rac2;
 
 openrac::Mod* g_mod = nullptr;
 
 gc::Shim& layer() { return gc::shim(); }
+
+// (2.0.0) Going Commando's layer: the spiral in place of its own quick select.
+gcw::rac2::QuickSelect g_rac2;
 
 constexpr const char* kName = "Spiral Weapon Wheel";
 constexpr const char* kId = "spiral-weapon-wheel";  // the manifest's, its folder's name
@@ -113,7 +126,7 @@ std::string package_folder(const openrac::Mod& mod) {
 // --- The pictures (paint.hpp: made as the mod loads) ---
 
 struct Art {
-    int scan = 0, white = 0, badge = 0, pointer = 0, noise = 0;
+    int scan = 0, white = 0, badge = 0, pointer = 0, noise = 0, pill = 0;
     int digits[10] = {};
     bool all = false;
 };
@@ -133,6 +146,7 @@ void make_art(openrac::Mod& mod) {
     g_art.badge = make(spiral::Art::Badge);
     g_art.pointer = make(spiral::Art::Pointer);
     g_art.noise = make(spiral::Art::Noise);
+    g_art.pill = make(spiral::Art::Pill);
     for (int d = 1; d <= 9; ++d) {
         const spiral::Picture p = spiral::make_digit(d);
         g_art.digits[d] = mod.overlay_image_create(p.width, p.height, p.rgba.data(), true);
@@ -150,6 +164,7 @@ int picture_for(const spiral::Quad& q) {
         case spiral::Art::Image: return q.image;
         case spiral::Art::Noise: return g_art.noise;
         case spiral::Art::Digit: return q.image >= 1 && q.image <= 9 ? g_art.digits[q.image] : 0;
+        case spiral::Art::Pill: return g_art.pill;
     }
     return 0;
 }
@@ -157,20 +172,13 @@ int picture_for(const spiral::Quad& q) {
 // The overlay's call under the game's 2D: the wheel's panels (paint.hpp). Its places are the
 // screen's heights from the middle; the overlay's are 512 x 448 units over the whole frame (a unit
 // across is aspect * 448 / 512 of one down).
-void draw_overlay(void*, const openrac_overlay* overlay) {
-    if (!g_art.all || openrac::overlay_layer(overlay) != OPENRAC_OVERLAY_LAYER_UNDER_HUD) {
-        return;
-    }
-    const gc::WheelPicture picture = layer().picture();
-    if (!picture.shown) {
-        return;
-    }
+void draw_quads(const openrac_overlay* overlay, const std::vector<spiral::Quad>& quads) {
     const float aspect = overlay->aspect > 0.0f ? overlay->aspect : 4.0f / 3.0f;
     auto byte = [](float v) { return static_cast<std::uint32_t>(std::lround(std::fmin(std::fmax(v, 0.0f), 1.0f) * 255.0f)); };
     // The flash of static is added (as the game's GS blend Cs * FIX + Cd); the rest blended.
     const bool can_add = openrac::overlay_has_set_blend(overlay);
     spiral::Blend blend = spiral::Blend::Alpha;
-    for (const spiral::Quad& q : spiral::paint(picture.frame)) {
+    for (const spiral::Quad& q : quads) {
         if (q.blend != blend) {
             if (q.blend == spiral::Blend::Add && !can_add) {
                 continue;  // a port without the blend: no flash rather than a grey one
@@ -193,6 +201,46 @@ void draw_overlay(void*, const openrac_overlay* overlay) {
     if (blend != spiral::Blend::Alpha) {
         overlay->set_blend(overlay->context, OPENRAC_OVERLAY_BLEND_ALPHA);
     }
+}
+
+void draw_overlay(void*, const openrac_overlay* overlay) {
+    if (!g_art.all || openrac::overlay_layer(overlay) != OPENRAC_OVERLAY_LAYER_UNDER_HUD) {
+        return;
+    }
+    const gc::WheelPicture picture = layer().picture();
+    if (!picture.shown) {
+        return;
+    }
+    draw_quads(overlay, spiral::paint(picture.frame));
+}
+
+// (2.0.0) Going Commando's: the Going Commando look (spiral/gc_paint.hpp).
+void draw_overlay_rac2(void*, const openrac_overlay* overlay) {
+    if (g_art.white == 0 || g_art.pill == 0 || openrac::overlay_layer(overlay) != OPENRAC_OVERLAY_LAYER_UNDER_HUD) {
+        return;
+    }
+    const gcw::rac2::QuickSelect::Picture picture = g_rac2.picture();
+    if (!picture.shown) {
+        return;
+    }
+    // The game's black tint the spiral keeps off (rac2/quick_select.hpp), drawn here first: under
+    // the panels, so they keep the design's colours while the world dims as the game's does.
+    std::vector<spiral::Quad> quads;
+    if (picture.tint > 0.0f) {
+        const float aspect = overlay->aspect > 0.0f ? overlay->aspect : 4.0f / 3.0f;
+        const float hx = aspect * 0.5f + 0.01f, hy = 0.51f;
+        spiral::Quad q;
+        q.art = spiral::Art::White;
+        const float xy[8] = {-hx, -hy, hx, -hy, -hx, hy, hx, hy};
+        std::copy(xy, xy + 8, q.xy);
+        std::fill(q.uv, q.uv + 8, 0.5f);
+        q.rgba[0] = q.rgba[1] = q.rgba[2] = 0.0f;
+        q.rgba[3] = picture.tint;
+        quads.push_back(q);
+    }
+    const std::vector<spiral::Quad> wheel = spiral::paint_gc(picture.frame, picture.middle);
+    quads.insert(quads.end(), wheel.begin(), wheel.end());
+    draw_quads(overlay, quads);
 }
 
 // --- The settings ---
@@ -424,9 +472,61 @@ void connect_game(openrac::Mod& mod, bool ntsc) {
     g.info = [m](const char* what) { m->info(std::string(kName) + ": " + what); };
 }
 
+// (2.0.0) Going Commando's settings: the look's (the pause, its delay and the slow-down are the
+// game's own there).
+gc::WheelOptions look_settings(openrac::Mod& mod) {
+    gc::WheelOptions w;
+    w.look.scale = static_cast<float>(mod.setting<double>("scale"));
+    w.look.spiral.start_deg = static_cast<float>(mod.setting<int>("start_angle"));
+    w.look.spiral.clockwise = mod.setting<bool>("clockwise");
+    w.look.spiral.depth = static_cast<float>(mod.setting<double>("depth"));
+    w.look.continuous = mod.setting<std::string>("spiral_motion") != "loop_steps";
+    w.look.outward = mod.setting<std::string>("spiral_grows") != "inward";
+    return w;
+}
+
+void read_settings_rac2(openrac::Mod& mod) {
+    g_rac2.set_look(look_settings(mod).look);
+    g_rac2.set_click(mod.setting<bool>("click"));
+}
+
+void load_rac2(openrac::Mod& mod) {
+    const gcw::rac2::Disc* disc = gcw::rac2::disc_for(mod.version());
+    if (disc == nullptr) {
+        throw openrac::Error("this mod knows Going Commando's NTSC-U (v1.01 and v2.00) and PAL discs only");
+    }
+    if (!mod.has_overlay_images()) {
+        throw openrac::Error("this mod needs OpenRAC with mod interface 1.41 (pictures in a mod's overlay)");
+    }
+    g_mod = &mod;
+    g_rac2.connect(mod, *disc);
+    read_settings_rac2(mod);
+    make_art(mod);
+    // The game's own quick select's record: its init, the spiral's update around the game's, the
+    // spiral's draw in place of the game's.
+    mod.hook<rac2::Hud_QuickSelect_Init>([](auto original, std::uint32_t record) {
+        original(record);
+        g_rac2.init(record);
+    });
+    mod.hook<rac2::Hud_QuickSelect_Update>([](auto original, std::uint32_t record) {
+        g_rac2.update(record, [&] { original(record); });
+    });
+    mod.hook<rac2::Hud_QuickSelect_Draw>([](auto, std::uint32_t record) -> std::int32_t { return g_rac2.draw(record); });
+    mod.on_overlay_phases(draw_overlay_rac2, nullptr, OPENRAC_OVERLAY_PLAYING | OPENRAC_OVERLAY_MENU | OPENRAC_OVERLAY_UNDER_HUD);
+    if (mod.has_settings_set()) {
+        mod.on_settings([] { read_settings_rac2(*g_mod); });
+    }
+    mod.info(std::string(kName) + ": the spiral on Triangle, in Going Commando's look" +
+             (g_art.white != 0 && g_art.pill != 0 ? "" : "; the port refused its pictures"));
+}
+
 void load(openrac::Mod& mod) {
+    if (mod.game() == "rac2") {
+        load_rac2(mod);
+        return;
+    }
     if (mod.game() != "rac1") {
-        throw openrac::Error("this mod is for Ratchet & Clank");
+        throw openrac::Error("this mod is for Ratchet & Clank and Ratchet & Clank: Going Commando");
     }
     const bool ntsc = mod.version() == "ntsc";
     if (!ntsc && mod.version() != "pal") {
@@ -489,4 +589,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("spiral-weapon-wheel", "1.6.2", load)
+OPENRAC_MOD_CPP("spiral-weapon-wheel", "2.0.0", load)

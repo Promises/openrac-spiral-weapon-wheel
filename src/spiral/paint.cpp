@@ -2,6 +2,7 @@
 //
 // The wheel's panels as quads (paint.hpp).
 #include "paint.hpp"
+#include "gc_look.hpp"
 #include "look.hpp"
 
 #include <algorithm>
@@ -498,6 +499,35 @@ Picture make_art(Art which) {
                     float r = c(look::kBadgeTop.r) + (c(look::kBadgeBottom.r) - c(look::kBadgeTop.r)) * t;
                     r = r * (1.0f - stroke) + c(look::kBadgeEdge.r) * stroke;
                     put(p, x, y, r, r, r, a);
+                }
+            }
+            break;
+        }
+        case Art::Pill: {
+            // (2.0.0) 24 x 18 with round ends of 8, graded #F4F6F7 to #9AA3A8 top to bottom, its 2
+            // wide edge centred on its outline; a design pixel of room around.
+            namespace g = gc_look;
+            const float d = static_cast<float>(kArtDensity);
+            p.width = static_cast<int>((g::kPillWidth + 2.0f) * d);
+            p.height = static_cast<int>((g::kPillHeight + 2.0f) * d);
+            p.rgba.resize(static_cast<std::size_t>(p.width * p.height) * 4);
+            const float edge = g::kPillEdge * 0.5f;
+            for (int y = 0; y < p.height; ++y) {
+                for (int x = 0; x < p.width; ++x) {
+                    const float fx = (static_cast<float>(x) + 0.5f) / d - (g::kPillWidth + 2.0f) * 0.5f;
+                    const float fy = (static_cast<float>(y) + 0.5f) / d - (g::kPillHeight + 2.0f) * 0.5f;
+                    // Inset by the edge's outer half, so the edge stays in the picture.
+                    const float dist = rounded_box(fx, fy, g::kPillWidth * 0.5f - edge, g::kPillHeight * 0.5f - edge, g::kPillRound - edge);
+                    const float t = std::clamp(fy / g::kPillHeight + 0.5f, 0.0f, 1.0f);
+                    const float fill = std::clamp(0.5f - dist * d, 0.0f, 1.0f);
+                    const float stroke = std::clamp(0.5f - (std::fabs(dist) - edge) * d, 0.0f, 1.0f);
+                    const float a = std::max(fill, stroke);
+                    auto mix = [&](std::uint8_t top, std::uint8_t bottom, std::uint8_t e) {
+                        const float v = c(top) + (c(bottom) - c(top)) * t;
+                        return v * (1.0f - stroke) + c(e) * stroke;
+                    };
+                    put(p, x, y, mix(g::kPillTop.r, g::kPillBottom.r, g::kPillEdgeColour.r), mix(g::kPillTop.g, g::kPillBottom.g, g::kPillEdgeColour.g),
+                        mix(g::kPillTop.b, g::kPillBottom.b, g::kPillEdgeColour.b), a);
                 }
             }
             break;

@@ -23,6 +23,7 @@ enum class Art {
     Image,    // a picture of the layer's (`image`): the game's own panel textures (PanelArt)
     Noise,    // the flash's stand-in: grey noise, kNoiseTexels square, when the game's is not there
     Digit,    // a badge's number (`image`: 1 to 9), white: its colour is the quad's
+    Pill,     // (2.0.0) the Going Commando look's quick select pill (gc_look.hpp), a pixel of room around
 };
 
 // A badge's number as a picture (make_digit): strokes in a kDigitWidth x kDigitHeight box, a design

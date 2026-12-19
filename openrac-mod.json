@@ -13,6 +13,11 @@
     "rac1": [
       "pal",
       "ntsc"
+    ],
+    "rac2": [
+      "ntsc",
+      "pal",
+      "ntsc2"
     ]
   },
   "hooks": [
@@ -22,7 +27,10 @@
     "rac1.hud.quick_select.init",
     "rac1.hud.quick_select.update",
     "rac1.hud.quick_select.draw",
-    "rac1.menu.item_grid.draw"
+    "rac1.menu.item_grid.draw",
+    "rac2.hud.quick_select.init",
+    "rac2.hud.quick_select.update",
+    "rac2.hud.quick_select.draw"
   ],
   "conflicts": [
     {
@@ -36,7 +44,10 @@
       "name": "Pause while open",
       "type": "bool",
       "default": true,
-      "description": "On: the world holds while the wheel is open (Going Commando's pause, after the slow-down). Off: the wheel opens over the running game, from Ratchet & Clank's own Triangle."
+      "description": "On: the world holds while the wheel is open (Going Commando's pause, after the slow-down). Off: the wheel opens over the running game, from Ratchet & Clank's own Triangle.",
+      "games": [
+        "rac1"
+      ]
     },
     {
       "key": "slowdown",
@@ -57,14 +68,20 @@
           "name": "Prey-like"
         }
       ],
-      "description": "As the wheel opens the game's time eases down to an eighth of its speed, then the pause holds it, as Prey's wheel does. Short: about 0.15 s of game time; Prey-like: about 0.3 s; Off: the pause at once."
+      "description": "As the wheel opens the game's time eases down to an eighth of its speed, then the pause holds it, as Prey's wheel does. Short: about 0.15 s of game time; Prey-like: about 0.3 s; Off: the pause at once.",
+      "games": [
+        "rac1"
+      ]
     },
     {
       "key": "ease_back",
       "name": "Ease back on close",
       "type": "bool",
       "default": false,
-      "description": "On: as the wheel closes, the game's time eases back up the way it slowed down (an eighth of its speed to full). Off: it goes on at full speed at once."
+      "description": "On: as the wheel closes, the game's time eases back up the way it slowed down (an eighth of its speed to full). Off: it goes on at full speed at once.",
+      "games": [
+        "rac1"
+      ]
     },
     {
       "key": "mode",
@@ -81,7 +98,10 @@
           "name": "Toggle"
         }
       ],
-      "description": "Hold: let go of Triangle to equip. Toggle: the wheel stays up when Triangle is let go; press Triangle again to equip. Circle closes it with nothing picked, either way."
+      "description": "Hold: let go of Triangle to equip. Toggle: the wheel stays up when Triangle is let go; press Triangle again to equip. Circle closes it with nothing picked, either way.",
+      "games": [
+        "rac1"
+      ]
     },
     {
       "key": "open_delay",
@@ -102,7 +122,10 @@
           "name": "Longer"
         }
       ],
-      "description": "How long Triangle is held before the wheel opens. Going Commando: its own 4 frames; a natural tap is often that long. A little longer (the default): 8 frames, so taps and double taps usually do not open it. Longer: 12 frames. On PAL each is scaled to its 50 ticks a second (3, 7, 10)."
+      "description": "How long Triangle is held before the wheel opens. Going Commando: its own 4 frames; a natural tap is often that long. A little longer (the default): 8 frames, so taps and double taps usually do not open it. Longer: 12 frames. On PAL each is scaled to its 50 ticks a second (3, 7, 10).",
+      "games": [
+        "rac1"
+      ]
     },
     {
       "key": "scale",
@@ -179,7 +202,10 @@
       "name": "Panel corner marks",
       "type": "bool",
       "default": true,
-      "description": "On (the game's own panels): each slot of the wheel has the little white L-shaped marks in two of its corners. Off: the slots without them."
+      "description": "On (the game's own panels): each slot of the wheel has the little white L-shaped marks in two of its corners. Off: the slots without them.",
+      "games": [
+        "rac1"
+      ]
     },
     {
       "key": "click",

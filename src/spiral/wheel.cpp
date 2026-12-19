@@ -433,6 +433,11 @@ Frame Wheel::frame() const {
             s.glyph_width = item->glyph_width;
             s.glyph_height = item->glyph_height;
             s.badge = item->hot;
+            s.equipped = item->equipped;
+            s.xp = item->xp;
+            s.out = item->out;
+            s.bar_from = item->bar_from;
+            s.bar_to = item->bar_to;
         }
         drawn.push_back({s.selected ? 1e9f : k, s});
     }
