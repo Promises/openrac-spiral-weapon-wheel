@@ -19,7 +19,9 @@ it says "dev". Commit sdk.lock after that.
 An older sdk.lock that pins an archive (url and sha256) still works: the archive is downloaded (or
 taken with --from ZIP) and checked against the sha256. --update moves such a lock to a commit.
 
-This file is the SDK's (template/tools/fetch_sdk.py); copy it again when it changes.
+This file is the SDK's (template/tools/fetch_sdk.py); copy it again when it changes. This mod's copy
+adds one thing: where the checkout of the blob-less fetch fails, it fetches the commit whole and
+says git's own error (fetch_git).
 """
 from __future__ import annotations
 
@@ -170,7 +172,15 @@ def fetch_git(lock: dict, local: Path | None) -> int:
         done = git("-C", work, "-c", "core.autocrlf=false", "-c", "core.eol=lf",
                    "checkout", "-q", commit, "--", "sdk")
         if done.returncode != 0 or not (work / "sdk" / "cmake").is_dir():
-            say(f"the commit {commit} has no SDK (sdk/cmake/)")
+            # (this mod's copy) The blob-less fetch's files are fetched as the checkout needs them;
+            # where that fails (GitHub's Windows runner, 2.0.0's first CI run), the commit's files
+            # whole, then the checkout again, and git's own words if it fails still.
+            say(f"checkout of sdk/ failed ({last_line(done) or 'no sdk/cmake'}): fetching the commit whole")
+            got = git("-C", work, "fetch", "-q", "--depth", "1", "--refetch", "origin", commit)
+            done = git("-C", work, "-c", "core.autocrlf=false", "-c", "core.eol=lf",
+                       "checkout", "-q", "-f", commit, "--", "sdk") if got.returncode == 0 else got
+        if done.returncode != 0 or not (work / "sdk" / "cmake").is_dir():
+            say(f"the commit {commit} has no SDK (sdk/cmake/): {last_line(done)}")
             return 1
         remove(dest / top)
         (work / "sdk").rename(dest / top)
