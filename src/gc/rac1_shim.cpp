@@ -219,7 +219,7 @@ void Shim::load_level_icons(int level) {
     }
     if (game.icon_packs) {
         std::vector<std::string> lines;
-        m_icon_packs.refresh(game.icon_packs(), "rac1", &lines);
+        m_icon_packs.refresh(game.icon_packs(), &lines);
         for (const std::string& line : lines) {
             log_once("packs " + std::to_string(level) + " " + line, line);
         }

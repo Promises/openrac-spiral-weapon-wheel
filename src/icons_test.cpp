@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The icons' sources (1.3.0): the WAD decompressor, a level's HUD set read from a synthetic data
-// file, the JSON reader, icon packs (icons.json and plain files, ICONS.md's example among them, the
-// order they count in, the folders read again only when asked, at a level's load), and the mod's
-// own glyphs read through the same loader as any pack. Synthetic pictures and the user's drawings
+// file, the JSON reader, icon packs (the wheel's first format; which pack counts, by the common format's
+// reader; the packs read again only when asked, at a level's load), and the mod's own glyphs. Synthetic pictures and the user's drawings
 // only: nothing of the game's.
 #include <chrono>
 #include <cstdio>
@@ -236,39 +235,103 @@ void test_packs() {
           picture.height == 6);
     write(root / "empty.svg", std::string("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"></svg>"));
     CHECK(!spiral::load_glyph((root / "empty.svg").string(), picture, why) && !why.empty());
-    // The order they count in: the mod's own, then other mods', then the player's (here the
-    // player's plain 0a over the laser mod's 10); each icon a later pack takes over is logged.
-    const fs::path own = root / "package" / "assets" / "glyphs" / "rac1";
-    write(own / "icons.json", std::string(R"({"format": 1, "name": "Built-in", "icons": [
-        {"game": "rac1", "item": "0x0A", "glyph": "a.svg", "category": "weapon"},
-        {"game": "rac1", "item": "0x0C", "glyph": "c.svg", "category": "gadget"}]})"));
-    write(own / "a.svg", svg(200));
-    write(own / "c.svg", svg(180));
+    fs::remove_all(root);
+}
+
+// Which glyph counts (the common format's reader, src/icon_glyphs/), as the wheel asks it: a mod's new
+// weapon, two packs for one item, the player's over both, the wheel's own under them all, both formats
+// in one row, packs that are broken and mods that have none.
+void test_places() {
+    const fs::path root = temp_root("spiral-places-test");
+    const fs::path plugins = root / "plugins", data = root / "data";
+    const auto list = [&](const std::string& mods) { write(plugins / "plugins.json", "{\"format\": 1, \"mods\": [" + mods + "]}"); };
+    const auto on = [](const std::string& id) { return "{\"id\": \"" + id + "\", \"enabled\": true}"; };
+    const auto mod = [&](const std::string& id, const std::string& glyphs) {
+        write(plugins / id / "openrac-mod.json", "{\"format\": 2, \"id\": \"" + id + "\", \"assets\": \"assets\"}");
+        if (!glyphs.empty()) {
+            write(plugins / id / "assets" / "icon-glyphs" / "icons.json", glyphs);
+            write(plugins / id / "assets" / "icon-glyphs" / "a.svg", svg(100));
+        }
+    };
+    const spiral::PackPlaces places{"rac1", plugins.string(), data.string(), std::string(SPIRAL_SOURCE_DIR) + "/assets/glyphs/rac1"};
     spiral::IconPacks packs;
-    std::vector<std::string> log;
-    packs.refresh({own.string(), example.string(), plain.string()}, "rac1", &log);
-    CHECK(packs.icons() == 4u);  // 0x0A, 0x0B, 0x0C, 0x24
-    const spiral::PackIcon* a = packs.icon(0x0A);
-    CHECK(a != nullptr && a->file.find("icons") != std::string::npos && !a->has_category);
-    CHECK(packs.icon(0x0C) != nullptr && packs.icon(0x0C)->category == spiral::look::Category::Gadget);
-    CHECK(packs.icon(0x24) != nullptr && packs.icon(0x24)->pack == "Laser Pistol");
-    int overridden = 0;
-    for (const std::string& line : log) {
-        overridden += line.find("item 0xA:") != std::string::npos;
-    }
-    CHECK(overridden == 2);  // the laser mod's over the built-in, the player's over the laser mod's
-    CHECK(packs.picture(*packs.icon(0x0A), why) != nullptr && packs.picture(*packs.icon(0x0A), why)->width == 62);
-    // A file changed: the picture stays until the folders are read again (a level's load).
-    const spiral::Picture* kept = packs.picture(*packs.icon(0x0C), why);
-    write(plain / "rac1" / "0a.svg", svg(120));
-    CHECK(packs.picture(*packs.icon(0x0A), why)->width == 62);
-    packs.refresh({own.string(), example.string(), plain.string()}, "rac1");
-    CHECK(packs.picture(*packs.icon(0x0A), why)->width == 122);
-    CHECK(packs.picture(*packs.icon(0x0C), why) == kept);  // unchanged: not drawn again
-    // A pack gone: its icons go with it.
-    fs::remove_all(plain);
-    packs.refresh({own.string(), example.string(), plain.string()}, "rac1");
-    CHECK(packs.icon(0x0B) == nullptr && packs.icon(0x0A) != nullptr && packs.icon(0x0A)->pack == "Laser Pistol");
+    spiral::PackIcon icon;
+    std::string why;
+
+    // No packs at all: the wheel's own 33, and nothing over them.
+    packs.refresh(places);
+    CHECK(packs.own(0x0A) != nullptr && !packs.find(0x0A, 1, "Bomb Glove", icon) && packs.who(0x0A, 1, "Bomb Glove").empty());
+
+    // A mod's new weapon, tied to its name; a mod without a pack beside it.
+    mod("laser", R"({"format": 2, "name": "Laser Pistol", "author": "A", "license": "L", "glyphs": [
+        {"game": "rac1", "item": "0x24", "only_if_name": ["Laser Pistol", "Gold Laser Pistol"], "glyph": "a.svg", "category": "weapon",
+         "hints": {"wrap": "Laser-|Pistol", "colour": "#102030"},
+         "readers": {"spiral-weapon-wheel": {"wash": "#803030", "selected_glyph_color": "white"}},
+         "levels": [{"from": 2, "crop": false, "readers": {"spiral-weapon-wheel": {"glyph_color": "#405060"}}}]},
+        {"game": "rac1", "item": 10, "glyph": "a.svg", "category": "hands"}]})");
+    mod("plain", "");
+    list(on("laser") + "," + on("plain"));
+    std::vector<std::string> log, problems;
+    packs.refresh(places, &log);
+    CHECK(log.size() == 2u && log[0].find("\"Laser Pistol\" (mod:laser) by A, licence L: 2 for rac1") != std::string::npos);
+    CHECK(packs.find(0x24, 1, "Laser Pistol", icon, &problems) && icon.pack == "Laser Pistol" && icon.has_category);
+    CHECK(icon.colours.has_wash && icon.colours.wash.r == 0x80 && icon.colours.has_glyph && icon.colours.glyph.b == 0x30);
+    CHECK(!icon.colours.has_selected && problems.size() == 1u && icon.wrap == "Laser-|Pistol" && !icon.whole);
+    CHECK(packs.picture(icon, why) != nullptr && packs.picture(icon, why)->width == 102);
+    CHECK(packs.find(0x24, 2, "Gold Laser Pistol", icon) && icon.whole && icon.colours.glyph.b == 0x60);
+    CHECK(packs.picture(icon, why) != nullptr && packs.picture(icon, why)->width == 256);  // its whole view box
+    CHECK(!packs.find(0x24, 1, "Another Gun", icon) && packs.find(0x24, 1, "", icon));
+    CHECK(packs.find(0x0A, 1, "Bomb Glove", icon) && !icon.has_category);  // a category the wheel has not
+
+    // Two mods, one item: the later in the player's list; its order turned, the other. Off: neither.
+    mod("aaa", R"({"format": 2, "name": "Aaa", "glyphs": [{"game": "rac1", "item": 10, "glyph": "a.svg"}]})");
+    list(on("laser") + "," + on("aaa"));
+    packs.refresh(places);
+    CHECK(packs.find(10, 1, "", icon) && icon.pack == "Aaa");
+    list(on("aaa") + "," + on("laser"));
+    packs.refresh(places);
+    CHECK(packs.find(10, 1, "", icon) && icon.pack == "Laser Pistol");
+    CHECK(packs.who(10, 1, "") == "rac1 item 0x0A level 1: \"Laser Pistol\" (mod:laser), over \"Aaa\" (mod:aaa)");
+    list("{\"id\": \"laser\", \"enabled\": false}," + on("aaa"));
+    packs.refresh(places);
+    CHECK(packs.find(10, 1, "", icon) && icon.pack == "Aaa" && !packs.find(0x24, 1, "", icon));
+
+    // The first format beside the common one: under it in one mod, by the list's order between two.
+    write(plugins / "aaa" / "spiral-wheel-icons" / "icons.json", R"({"format": 1, "name": "Aaa's old", "icons": [
+        {"game": "rac1", "item": "0a", "glyph": "a.svg"}, {"game": "rac1", "item": "0b", "glyph": "a.svg", "category": "gold"}]})");
+    write(plugins / "aaa" / "spiral-wheel-icons" / "a.svg", svg(50));
+    write(plugins / "old" / "spiral-wheel-icons" / "rac1" / "0a.svg", svg(40));
+    write(plugins / "old" / "openrac-mod.json", "{}");
+    list(on("aaa"));
+    packs.refresh(places);
+    CHECK(packs.find(10, 1, "", icon) && icon.pack == "Aaa");
+    CHECK(packs.find(11, 1, "", icon) && icon.pack == "Aaa's old" && icon.has_category && icon.category == spiral::look::Category::Gold);
+    list(on("aaa") + "," + on("old"));
+    packs.refresh(places);
+    CHECK(packs.find(10, 1, "", icon) && icon.pack == "old");
+
+    // The player's: the wheel's old place, then the one place for all.
+    write(plugins / "spiral-weapon-wheel" / "icons" / "rac1" / "0a.svg", svg(60));
+    packs.refresh(places);
+    CHECK(packs.find(10, 1, "", icon) && packs.picture(icon, why)->width == 62);
+    write(data / "icon-glyphs" / "mine" / "rac1" / "0a.svg", svg(120));
+    packs.refresh(places);
+    CHECK(packs.find(10, 1, "", icon) && packs.picture(icon, why)->width == 122);
+    // A file changed counts when the packs are read again; an unchanged one is not drawn again.
+    const spiral::Picture* const kept = packs.picture(*packs.own(0x0C), why);
+    write(data / "icon-glyphs" / "mine" / "rac1" / "0a.svg", svg(200));
+    CHECK(packs.picture(icon, why)->width == 122);
+    packs.refresh(places);
+    CHECK(packs.find(10, 1, "", icon) && packs.picture(icon, why)->width == 202 && packs.picture(*packs.own(0x0C), why) == kept);
+
+    // A broken icons.json: said, and every other pack still counts.
+    write(plugins / "aaa" / "assets" / "icon-glyphs" / "icons.json", std::string("{\"format\": 2, "));
+    fs::remove_all(data);
+    fs::remove_all(plugins / "spiral-weapon-wheel");
+    log.clear();
+    packs.refresh(places, &log);
+    CHECK(!log.empty() && log[1].find("aaa/assets/icon-glyphs/icons.json: left out (") != std::string::npos);
+    CHECK(packs.find(10, 1, "", icon) && icon.pack == "old" && packs.own(0x0A) != nullptr);
     fs::remove_all(root);
 }
 
@@ -279,8 +342,7 @@ void test_builtin_pack() {
     const std::string folder = std::string(SPIRAL_SOURCE_DIR) + "/assets/glyphs/rac1";
     spiral::IconPacks packs;
     std::vector<std::string> log;
-    packs.refresh({folder}, "rac1", &log);
-    CHECK(packs.icons() == 33u);
+    packs.refresh({"rac1", "", "", folder}, &log);
     CHECK(!log.empty() && log.back().find("\"Spiral Weapon Wheel glyphs\"") != std::string::npos &&
           log.back().find("by Henning Berge") != std::string::npos);
     using C = spiral::look::Category;
@@ -295,7 +357,7 @@ void test_builtin_pack() {
     for (const auto& [category, items] : groups) {
         for (const int item : items) {
             ++listed;
-            const spiral::PackIcon* icon = packs.icon(item);
+            const spiral::PackIcon* icon = packs.own(item);
             CHECK(icon != nullptr);
             if (icon == nullptr) {
                 continue;
@@ -307,13 +369,13 @@ void test_builtin_pack() {
         }
     }
     CHECK(listed == 33u);
-    CHECK(packs.icon(0x08) == nullptr);  // the OmniWrench: no glyph (it is never on the quick select)
+    CHECK(packs.own(0x08) == nullptr);  // the OmniWrench: no glyph (it is never on the quick select)
     // The wrap hints: the single long words the middle disc cannot hold on one line.
-    CHECK(packs.icon(0x16) != nullptr && packs.icon(0x16)->wrap == "Hydro-|displacer");
-    CHECK(packs.icon(0x15) != nullptr && packs.icon(0x15)->wrap == "Morph-o-|Ray");
-    CHECK(packs.icon(0x21) != nullptr && packs.icon(0x21)->wrap == "Map-o-|Matic");
-    CHECK(packs.icon(0x03) != nullptr && packs.icon(0x03)->wrap == "Thruster-|Pack");
-    CHECK(packs.icon(0x0A) != nullptr && packs.icon(0x0A)->wrap.empty());
+    CHECK(packs.own(0x16) != nullptr && packs.own(0x16)->wrap == "Hydro-|displacer");
+    CHECK(packs.own(0x15) != nullptr && packs.own(0x15)->wrap == "Morph-o-|Ray");
+    CHECK(packs.own(0x21) != nullptr && packs.own(0x21)->wrap == "Map-o-|Matic");
+    CHECK(packs.own(0x03) != nullptr && packs.own(0x03)->wrap == "Thruster-|Pack");
+    CHECK(packs.own(0x0A) != nullptr && packs.own(0x0A)->wrap.empty());
     // All 38 drawings are in the pack: the 5 things RAC1 keeps as flags of their own, not items
     // (the Zoomerator, Raritanium, the Codebot, Premium and Ultra Nanotech), by name, each drawn.
     spiral::IconPack pack;
@@ -328,7 +390,7 @@ void test_builtin_pack() {
         CHECK(icon.special.empty() || (icon.has_category && icon.category == C::Item));
     }
     CHECK(specials == 5);
-    CHECK(log.back().find("(5 of things that are not items)") != std::string::npos);
+    CHECK(log.back().find("38 (5 of things that are not items)") != std::string::npos);
 }
 
 }  // namespace
@@ -339,6 +401,7 @@ int main() {
     test_json();
     test_names();
     test_packs();
+    test_places();
     test_builtin_pack();
     std::printf("%d checks, %d failed\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

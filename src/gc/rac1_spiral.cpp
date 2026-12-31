@@ -96,8 +96,13 @@ void Shim::quick_select_items(std::vector<spiral::Item>& out) const {
 void Shim::registered_items(std::vector<spiral::Item>& out) const {
     for (const std::int32_t id : game.extension_items) {
         const std::uint16_t icon = item_icon(id, 0);
-        if (icon == 0 || !owned(id)) {
+        if (!owned(id)) {
             continue;
+        }
+        spiral::PackIcon pack;
+        const bool gold = owns_gold(id);
+        if (icon == 0 && !m_icon_packs.find(id, gold ? 2 : 1, item_name(id, gold), pack)) {
+            continue;  // no picture of any kind
         }
         spiral::Item item;
         item.id = id;
@@ -340,13 +345,14 @@ std::uint16_t Shim::item_icon(std::int32_t id, std::uint16_t fallback) const {
 }
 
 // (the mod's) An item's picture on the wheel, the first there is of (ICONS.md):
-//   1. an icon pack's glyph for the item (icon_packs.hpp: the mod's own glyphs are a pack, read as
-//      any other; a later pack's over an earlier's), with the pack's category and colours if it
-//      gives them;
-//   2. the glyph the mod makes from the item's HUD icon in the level's own HUD set, which it reads
+//   1. an icon pack's glyph for the item (icon_packs.hpp: the common reader says whose), asked for
+//      at its level (2: its gold version) and under the name shown, with the pack's category and
+//      colours if it gives them;
+//   2. the mod's own glyph for it;
+//   3. the glyph the mod makes from the item's HUD icon in the level's own HUD set, which it reads
 //      from the player's disc data (hud_set.hpp: the game's copy is only there in the pause menu);
 //      without the disc data, from game memory as 1.1.2 did (capture_glyph);
-//   3. none: the game's own icon is drawn (spiral_draw).
+//   4. none: the game's own icon is drawn (spiral_draw).
 // Its colours are its category's (look.hpp): the game's grouping of the item (collect_items), or
 // its pack's; a weapon whose gold version the player owns (gold_weapon_purchased, the flag the pause
 // menu draws icon frame 4 by: games/rac1/decomp src/game/ui/pause.c:2977) is gold. Made once a
@@ -372,17 +378,35 @@ void Shim::attach_glyph(spiral::Item& item) {
         };
         hud::Indexed picture;
         std::string why;
-        const spiral::PackIcon* pack = m_icon_packs.icon(item.id);
-        const spiral::Picture* drawn = pack != nullptr ? m_icon_packs.picture(*pack, why) : nullptr;
-        if (drawn != nullptr && create(*drawn)) {
-            made.pack = pack;
-            source = "the icon pack " + pack->pack + "'s " + pack->file;
-        } else if (disc && m_hud.frame_picture(frame, picture)) {
-            if (pack != nullptr) {
-                source = "the icon pack " + pack->pack + "'s " + pack->file + " cannot be used (" + why + "); ";
-            } else {
-                source.clear();
+        std::string unusable;  // drawings that could not be drawn
+        auto draw = [&](const spiral::PackIcon& pack, const std::string& whose) {
+            const spiral::Picture* drawn = m_icon_packs.picture(pack, why);
+            if (drawn == nullptr || !create(*drawn)) {
+                unusable += whose + "'s " + pack.file + " cannot be used (" + (why.empty() ? "the port refused it" : why) + "); ";
+                return false;
             }
+            made.has_pack = true;
+            made.pack = pack;
+            source = unusable + whose + "'s " + pack.file;
+            return true;
+        };
+        spiral::PackIcon pack;
+        std::vector<std::string> problems;
+        const int level = gold ? 2 : 1;
+        const std::string name = item_name(item.id, gold);
+        const bool packed = m_icon_packs.find(item.id, level, name, pack, &problems);
+        if (packed) {
+            log_once("whose " + std::to_string(m_level_number) + " " + std::to_string(item.id) + " " + std::to_string(level),
+                     "icon packs: " + m_icon_packs.who(item.id, level, name));
+        }
+        for (const std::string& problem : problems) {
+            log_once("pack " + problem, "icon packs: " + problem);
+        }
+        const spiral::PackIcon* const own = m_icon_packs.own(item.id);
+        if ((packed && draw(pack, "the icon pack " + pack.pack)) || (own != nullptr && draw(*own, "the wheel's own glyphs"))) {
+            // drawn
+        } else if (disc && m_hud.frame_picture(frame, picture)) {
+            source = unusable;
             spiral::Palette palette{};
             std::copy(picture.palette.begin(), picture.palette.end(), palette.begin());
             const spiral::Glyph g = spiral::make_glyph(picture.indices.data(), picture.width, picture.height, palette);
@@ -418,7 +442,7 @@ void Shim::attach_glyph(spiral::Item& item) {
         } else {
             source = "none: the disc's HUD set has no such icon: the game's own icon";
         }
-        char line[512];
+        char line[1024];
         std::snprintf(line, sizeof line, "the icon of item 0x%X (HUD icon 0x%X, frame %d): %s", static_cast<unsigned>(item.id),
                       static_cast<unsigned>(item.icon), frame, source.c_str());
         char logkey[64];
@@ -429,7 +453,8 @@ void Shim::attach_glyph(spiral::Item& item) {
     item.glyph = found->second.image;
     item.glyph_width = found->second.width;
     item.glyph_height = found->second.height;
-    if (const spiral::PackIcon* pack = found->second.pack) {
+    if (found->second.has_pack) {
+        const spiral::PackIcon* const pack = &found->second.pack;
         if (pack->has_category) {
             item.category = pack->category;
         }

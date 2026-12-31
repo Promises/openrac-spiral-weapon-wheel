@@ -412,6 +412,7 @@ Frame Wheel::frame() const {
         if (item != nullptr) {
             const look::CategoryColours& c = look::colours_of(item->category);
             s.category = item->category;
+            s.own_wash = item->colours.has_wash;
             s.wash = item->colours.has_wash ? item->colours.wash : c.wash;
             s.glyph_colour = item->colours.has_glyph ? item->colours.glyph : c.glyph;
             s.selected_colour = item->colours.has_selected ? item->colours.selected : look::kHighlight;

@@ -1,37 +1,59 @@
 # Icons for the Spiral Weapon Wheel
 
 The wheel draws each item as a **glyph**: a single-colour shape that the wheel colours itself, by
-the item's **category**. Glyphs come in **icon packs**. The mod's own glyphs are a pack
-(`assets/glyphs/rac1/`), read exactly as yours will be. That pack is the reference example.
+the item's **category**. Glyphs come in **icon packs**, from other mods and from the player.
 
 ![The categories](docs/categories.png)
 
-## Where packs go
+## New packs: use icon glyphs
 
-| Folder | Whose |
+The wheel reads **[icon glyphs](https://github.com/Promises/icon-glyphs)**, the common format that any
+mod can read and write ([OpenRAC's page about it](https://git.openrac.dev/OpenRAC/OpenRAC/src/branch/develop/sdk/docs/icon-glyphs.md)).
+**Make new packs in that format**: every mod that shows items can then use your drawing, not only this
+one. It works in Ratchet & Clank and in Going Commando.
+
+The rest of this page is the wheel's own first format, `spiral-wheel-icons/`. Packs in it go on working.
+
+What the wheel takes from an icon glyphs pack:
+
+| | |
 |---|---|
-| `<plugins>/spiral-weapon-wheel/assets/glyphs/<game>/` | the mod's own (built in) |
-| `<plugins>/<your mod>/spiral-wheel-icons/` | a mod's pack, e.g. an equipment mod's icon for its new weapon |
-| `<plugins>/spiral-weapon-wheel/icons/` | the player's own |
+| `glyph`, `levels`, `crop`, `only_if_name` | As the format says. The level is 2 for a gold weapon, and V1 to V4 in Going Commando. |
+| `category` | Ratchet & Clank: the slot's colour, below. One the wheel does not have (`hands`, `suit`) counts as none. Going Commando: not used, its panels are all blue. |
+| `hints`: `colour` | The glyph's colour. In Ratchet & Clank the glyph still turns yellow when pointed at. |
+| `hints`: `wrap` | As [below](#long-names-wrap), in Ratchet & Clank. |
+| `readers`: `spiral-weapon-wheel` | `wash`, `glyph_color`, `selected_glyph_color` (all `"#RRGGBB"`), over `colour`. |
 
-`<plugins>` is OpenRAC's plugins folder (`<data>/plugins`).
+A symbol in several layers is shown as its one main glyph: the wheel does not know which things belong
+over an item.
 
-The packs count in that order: the built-in pack, then other mods' packs (in the order of their
-folders' names), then the player's own. **A later pack's icon for an item replaces an earlier one.**
-The log names each replacement:
+## Which glyph counts
+
+The format's own reader decides, by [its rule](https://github.com/Promises/icon-glyphs/blob/main/ICON_GLYPHS.md#which-glyph-counts),
+for both formats alike. From the least to the most:
+
+1. The wheel's own glyphs (`assets/glyphs/rac1/`), for an item that no pack has. In Going Commando: the
+   game's own icons.
+2. The packs of the mods that are **switched on**, in the order of the launcher's list; a later mod goes
+   over an earlier one. If one mod has both formats, its `icon-glyphs/` goes over its
+   `spiral-wheel-icons/`.
+3. `<plugins>/spiral-weapon-wheel/icons/`, the player's place in the first format. An update of the wheel
+   replaces this folder, so better use the next.
+4. `<data>/icon-glyphs/`, the player's own packs, for every mod that reads them.
+
+The log says whose glyph is shown and what it stands over:
 
 ```
-icon packs: item 0xA: Laser Pistol's icon over Spiral Weapon Wheel glyphs's
+icon packs: rac1 item 0x0B level 1: "mine" (player:mine), over "Laser" (mod:laser)
 ```
 
-An item that no pack draws falls back to:
+A drawing that cannot be read falls back to the wheel's own glyph, then to one the mod makes from the
+game's own HUD icon (read from the player's disc data, never shipped), then to the game's own icon. The
+packs are read when a level loads: one you add, change or remove counts from the next level on.
 
-1. a glyph the mod makes from the game's own HUD icon. It reads that icon from the player's disc
-   data, and the result is never shipped.
-2. the game's own icon.
+Up to 2.0.0 a pack counted also when its mod was switched off, and mods went by their folders' names.
 
-The folders are read when a level loads. A pack you add, change or remove counts from the next
-level on.
+# The first format
 
 ## A pack: `icons.json` and the glyphs
 
@@ -54,7 +76,7 @@ Pack fields:
 
 | Field | |
 |---|---|
-| `format` | `1` (required). A wheel refuses a format it does not know and logs it. |
+| `format` | `1` (required). |
 | `name`, `author`, `license` | Shown in the log. Say what others may do with your drawings. |
 | `icons` | The list. |
 
@@ -70,7 +92,8 @@ Fields of each icon:
 | `wrap` | Optional: where the item's name may break onto two lines in the wheel's middle, `|` marking the break. See below. |
 | `special` | Instead of `item`, for something the game does not keep as an item (the built-in pack's Zoomerator, Raritanium, Codebot, Premium and Ultra Nanotech). It is kept with the pack but never shown on the wheel. |
 
-A bad icon is left out, and the log says why. The rest of the pack still counts.
+A pack in the first format lies in `<plugins>/<your mod>/spiral-wheel-icons/`. A bad icon is left out,
+and the log says why. The rest of the pack still counts.
 
 ### Long names: `wrap`
 
@@ -139,20 +162,19 @@ for completeness and for mods that add items.
 
 A weapon a mod registers (`rac1_weapon_register`) takes one of the port's two extension items, 1 or
 36. It appears on the wheel when the player owns it and it has an icon (the weapon's `icon`, or its
-presentation weapon's). Its HUD icon is usually a retail weapon's, so to give it its own glyph:
+presentation weapon's) or a glyph. Its HUD icon is usually a retail weapon's, so to give it its own:
 
-1. Ship `spiral-wheel-icons/icons.json` in your mod's folder with an icon for your item's id (e.g.
-   `"item": "0x24"` for 36) and its `glyph`.
+1. Ship an [icon glyphs](#new-packs-use-icon-glyphs) pack in your mod's assets folder, with your item's
+   number (`"item": "0x24"` for 36) and `only_if_name` with your weapon's name, since another mod may use
+   the same number.
 2. Give it `"category": "weapon"`, or nothing: a registered weapon is a weapon.
 
-That is all. No dependency on this mod is needed: without the wheel, the folder is ignored.
+That is all. No dependency on this mod is needed: without the wheel, the folder is ignored. With a glyph,
+your weapon needs no HUD icon to be on the wheel. In Going Commando the same goes for a weapon in one of
+the numbers its disc leaves free.
 
-More equipment slots are expected as OpenRAC grows. The wheel caps nothing: any number of items, any
-item id (up to `0xFFFFFFF`), as many spiral loops as it takes. An icon is looked up by whatever id
-the item has.
-
-Texture-pack authors can ship a wheel pack the same way (a `spiral-wheel-icons/` folder).
-Texture-pack pictures (`<data>/texture_packs/`) are not used by the wheel. That may come later.
+The wheel caps nothing: any number of items, any item id (up to `0xFFFFFFF`), as many spiral loops as it
+takes.
 
 ## What the wheel does not ship
 

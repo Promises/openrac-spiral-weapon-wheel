@@ -57,9 +57,18 @@ set(gc_copied
   src/gc/hero_update_hit_streak_effect.c
   src/gc/gfx_render_frame_extra_layers.c
   src/gc/func_0029CE38.c)
+# The common icon glyphs format's reader, copied as it is (THIRD_PARTY_NOTICES.md). Its picture part
+# uses the nanosvg and stb_image that src/spiral/icon_packs.cpp has built already.
+# C++17 exactly: C++20's u8string is another type, which the reader does not take yet.
+add_library(icon_glyphs OBJECT src/icon_glyphs/icon_glyphs.cpp src/icon_glyphs/icon_glyphs_picture.cpp)
+set_target_properties(icon_glyphs PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
+  POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+target_compile_definitions(icon_glyphs PRIVATE ICON_GLYPHS_PICTURE_NO_LIBRARIES)
+target_include_directories(icon_glyphs PRIVATE src/third_party)
+set(icon_glyphs $<TARGET_OBJECTS:icon_glyphs>)
 set(gc_layer src/gc/rac1_shim.cpp src/gc/rac1_spiral.cpp src/spiral/spiral.cpp src/spiral/wheel.cpp src/spiral/glyph.cpp
   src/spiral/paint.cpp src/spiral/icon_packs.cpp src/spiral/json.cpp src/rac1/hud_set.cpp src/rac1/wad.cpp
-  src/spiral/gc_paint.cpp)
+  src/spiral/gc_paint.cpp ${icon_glyphs})
 set(gc_copied_options -w)
 if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
   list(APPEND gc_copied_options -Wno-int-conversion -Wno-incompatible-pointer-types)
@@ -105,7 +114,7 @@ add_executable(spiral_test src/spiral_test.cpp src/spiral/spiral.cpp src/spiral/
 target_compile_features(spiral_test PRIVATE cxx_std_17)
 add_test(NAME spiral COMMAND spiral_test)
 add_executable(icons_test src/icons_test.cpp src/spiral/icon_packs.cpp src/spiral/json.cpp src/spiral/glyph.cpp
-  src/rac1/hud_set.cpp src/rac1/wad.cpp)
+  src/rac1/hud_set.cpp src/rac1/wad.cpp ${icon_glyphs})
 target_compile_features(icons_test PRIVATE cxx_std_17)
 target_include_directories(icons_test PRIVATE src)
 # The tests read the mod's own glyphs from the source tree, through the loader any pack goes through.

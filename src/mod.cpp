@@ -294,6 +294,21 @@ Fn optional_function(openrac::Mod& mod, const char* name) {
     return mod.function<Fn>(name);
 }
 
+// Where the icon packs are (icon_packs.hpp): the mods' in the plugins folder, the player's in the
+// game's data folder; and this mod's own glyphs, where it has some for the game.
+spiral::PackPlaces pack_places(const openrac::Mod& mod) {
+    spiral::PackPlaces places;
+    places.game = std::string(mod.game());
+    places.plugins = mod.plugins_folder();
+    if (mod.game_data_dir(places.game, places.data) <= 0) {
+        places.data.clear();
+    }
+    if (places.game == "rac1") {
+        places.own = package_folder(mod) + "/assets/glyphs/rac1";
+    }
+    return places;
+}
+
 void connect_game(openrac::Mod& mod, bool ntsc) {
     gc::Game& g = layer().game;
     openrac::Mod* m = &mod;
@@ -432,29 +447,7 @@ void connect_game(openrac::Mod& mod, bool ntsc) {
         std::string data;
         return m->game_data_dir(game, data) > 0 ? gcw::hud::level_data_path(data, game, level) : std::string();
     };
-    g.icon_packs = [m, game] {
-        // The mod's own glyphs (a pack in its package), then the other mods' packs by their
-        // folders' names, then the player's own: each later one's icons over the earlier's.
-        std::vector<std::string> packs{package_folder(*m) + "/assets/glyphs/" + game};
-        const std::string plugins = m->plugins_folder();
-        if (plugins.empty()) {
-            return packs;
-        }
-        std::error_code e;
-        std::vector<std::string> mods;
-        for (const auto& entry : std::filesystem::directory_iterator(plugins, e)) {
-            const std::string name = entry.path().filename().string();
-            if (entry.is_directory(e) && name != kId) {
-                mods.push_back(name);
-            }
-        }
-        std::sort(mods.begin(), mods.end());
-        for (const std::string& name : mods) {
-            packs.push_back(plugins + "/" + name + "/spiral-wheel-icons");
-        }
-        packs.push_back(plugins + "/" + kId + "/icons");
-        return packs;
-    };
+    g.icon_packs = [m] { return pack_places(*m); };
 
     // The math: Ratchet & Clank's own where its build has them by these names.
     if (const auto f = optional_function<float (*)(float)>(mod, n.square_root)) g.square_root = f;
@@ -500,6 +493,8 @@ void load_rac2(openrac::Mod& mod) {
     }
     g_mod = &mod;
     g_rac2.connect(mod, *disc);
+    g_rac2.set_packs([] { return pack_places(*g_mod); });
+    mod.on_frame([] { g_rac2.tick(); });
     read_settings_rac2(mod);
     make_art(mod);
     // The game's own quick select's record: its init, the spiral's update around the game's, the

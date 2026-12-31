@@ -5,7 +5,8 @@
 // RaC1 look. Each slot an upright cut-corner panel (its fill, its category's wash, its frame, the
 // cursor's and the equipped slot's brackets, the XP bar or the tab under it), the band along the
 // spiral behind them, the quick select numbers on their pills, the middle panel with its XP bar,
-// the pointer. The icons and the text are the game's own: gc_icons and gc_text say where.
+// the pointer; an icon pack's glyph where an item has one. The other icons and the text are the game's
+// own: gc_icons and gc_text say where.
 // Game-agnostic.
 #pragma once
 

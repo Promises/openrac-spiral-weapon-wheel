@@ -90,8 +90,8 @@ Panel corner marks do not apply (the game's own pause and timing are kept).
 ## Add icons for your own mod's items
 
 Mod authors: the wheel draws every item as a flat glyph, and any mod can add or replace them, such
-as an equipment mod's new weapon. Put a `spiral-wheel-icons/` folder in your mod's folder; no
-dependency on this mod is needed. See [Add your own icons](README.md#add-your-own-icons) in the
+as an equipment mod's new weapon. Ship an [icon glyphs](https://github.com/Promises/icon-glyphs) pack,
+which other mods can show too; no dependency on this mod is needed. See [Add your own icons](README.md#add-your-own-icons) in the
 README and the full spec in [ICONS.md](ICONS.md).
 
 ![The seven item categories' colours, unselected and selected](docs/categories.png)

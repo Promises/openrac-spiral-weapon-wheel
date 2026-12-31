@@ -215,13 +215,29 @@ struct Painter {
             const float length = (bx1 - bx0 - 2.0f * in) * std::clamp(s.xp, 0.0f, 1.0f);
             rect(bx0 + in, by0 + in, bx0 + in + length, by1 - in, g::kXp, a);
         }
+        // A pack's glyph where the game's icon goes (gc_icons), the larger side the square's.
+        if (!s.empty && s.glyph != 0 && s.glyph_width > 0 && s.glyph_height > 0) {
+            const float larger = static_cast<float>(std::max(s.glyph_width, s.glyph_height));
+            const float half = p.height * g::kPackGlyph * 0.5f;
+            const float hw = half * static_cast<float>(s.glyph_width) / larger, hh = half * static_cast<float>(s.glyph_height) / larger;
+            const float y = p.y - p.height * g::kIconUp;
+            Quad q;
+            q.art = Art::Glyph;
+            q.image = s.glyph;
+            const float xy[8] = {p.x - hw, y - hh, p.x + hw, y - hh, p.x - hw, y + hh, p.x + hw, y + hh};
+            const float uv[8] = {0, 0, 1, 0, 0, 1, 1, 1};
+            std::copy(xy, xy + 8, q.xy);
+            std::copy(uv, uv + 8, q.uv);
+            colour(q, cursor ? s.selected_colour : s.glyph_colour, a * f.glyph_fade);
+            out.push_back(q);
+        }
     }
     void g_fill(const GcPanel& p, float w, float h, float c, const Slot& s, float a) {
         // (2.0.0) A weapon with no ammo left: red, without its wash.
         const bool out = !s.empty && s.out;
         fill_octagon(p.x, p.y, w, h, c, out ? g::kFillOut : g::kFill, g::kFillAlpha * a);
         if (!s.empty && !out) {
-            const look::Rgb wash = s.category == look::Category::Gadget ? g::kWashGadget : g::kWashWeapon;
+            const look::Rgb wash = s.own_wash ? s.wash : s.category == look::Category::Gadget ? g::kWashGadget : g::kWashWeapon;
             fill_octagon(p.x, p.y, w, h, c, wash, (s.selected ? g::kWashCursor : g::kWash) * a);
         }
     }

@@ -2,11 +2,13 @@
 //
 // Icon packs (icon_packs.hpp).
 #include "icon_packs.hpp"
+#include "../icon_glyphs/icon_glyphs_picture.h"
 #include "json.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -44,8 +46,17 @@ std::string lower(std::string s) {
     return s;
 }
 
+// A path from its UTF-8 text (the common reader's paths).
+fs::path utf8_path(const std::string& text) {
+#if defined(__cpp_char8_t)
+    return fs::path(std::u8string(text.begin(), text.end()));
+#else
+    return fs::u8path(text);
+#endif
+}
+
 bool read_file(const std::string& path, std::vector<unsigned char>& out) {
-    std::ifstream file(path, std::ios::binary);
+    std::ifstream file(utf8_path(path), std::ios::binary);
     if (!file) {
         return false;
     }
@@ -317,69 +328,131 @@ bool load_glyph(const std::string& path, Picture& out, std::string& why) {
     return true;
 }
 
-void IconPacks::refresh(const std::vector<std::string>& folders, const std::string& game, std::vector<std::string>* log) {
-    m_icons.clear();
-    std::map<std::string, Cached> keep;
-    for (const std::string& folder : folders) {
-        IconPack pack;
-        std::vector<std::string> problems;
-        const bool read = read_pack(folder, pack, problems);
-        if (log != nullptr) {
-            log->insert(log->end(), problems.begin(), problems.end());
-        }
-        if (!read) {
-            continue;
-        }
-        int used = 0, special = 0;
-        for (const PackIcon& icon : pack.icons) {
-            if (icon.game != game) {
-                continue;
-            }
-            ++used;
-            if (!icon.special.empty()) {
-                ++special;  // not an item: never on the wheel
-                continue;
-            }
-            const auto before = m_icons.find(icon.item);
-            if (before != m_icons.end() && log != nullptr) {
-                char item[16];
-                std::snprintf(item, sizeof item, "0x%X", static_cast<unsigned>(icon.item));
-                log->push_back(std::string("icon packs: item ") + item + ": " + icon.pack + "'s icon over " + before->second.pack + "'s");
-            }
-            m_icons[icon.item] = icon;
-            // A picture already read is kept while its file is unchanged.
-            std::error_code e;
-            const auto cached = m_pictures.find(icon.file);
-            if (cached != m_pictures.end() && cached->second.size == fs::file_size(icon.file, e) &&
-                cached->second.time == write_time(icon.file)) {
-                keep.insert(m_pictures.extract(cached));  // the same picture (it stays where it is)
-            }
-        }
-        if (log != nullptr) {
-            log->push_back("icon pack " + (pack.name.empty() ? folder : "\"" + pack.name + "\" (" + folder + ")") +
-                           (pack.author.empty() ? "" : " by " + pack.author) +
-                           (pack.license.empty() ? "" : ", licence: " + pack.license) + ": " + std::to_string(used) +
-                           " icon(s) for " + game + (special > 0 ? " (" + std::to_string(special) + " of things that are not items)" : "") +
-                           (pack.manifest ? "" : " (plain files)"));
-        }
+bool load_whole_glyph(const std::string& path, Picture& out, std::string& why) {
+    out.width = out.height = kGlyphRaster;
+    out.rgba.assign(static_cast<std::size_t>(kGlyphRaster) * kGlyphRaster * 4, 0);
+    if (icon_glyphs_picture_crop(path.c_str(), kGlyphRaster, 0, out.rgba.data()) == 0) {
+        why = "cannot be read, or nothing is drawn in its view box";
+        return false;
     }
-    m_pictures.swap(keep);
+    return true;
 }
 
-const PackIcon* IconPacks::icon(int item) const {
-    const auto it = m_icons.find(item);
-    return it == m_icons.end() ? nullptr : &it->second;
+void IconPacks::refresh(const PackPlaces& places, std::vector<std::string>* log) {
+    std::vector<std::string> lines;
+    icon_glyphs_where where = {};
+    where.size = sizeof where;
+    where.game = places.game.c_str();
+    where.plugins = places.plugins.c_str();
+    where.data = places.data.empty() ? nullptr : places.data.c_str();
+    m_packs.reset(icon_glyphs_open(
+        &where, [](void* user, const char* line) { static_cast<std::vector<std::string>*>(user)->push_back(line); }, &lines));
+    // The wheel's own drawings, under every pack.
+    m_own.clear();
+    IconPack own;
+    if (!places.own.empty() && read_pack(places.own, own, lines)) {
+        int specials = 0;
+        for (const PackIcon& icon : own.icons) {
+            if (icon.game == places.game && icon.special.empty()) {
+                m_own[icon.item] = icon;
+            }
+            specials += !icon.special.empty();
+        }
+        lines.push_back("the wheel's own glyphs, for items no pack has: \"" + own.name + "\" by " + own.author + ", licence: " + own.license +
+                        ": " + std::to_string(own.icons.size()) + " (" + std::to_string(specials) + " of things that are not items)");
+    }
+    if (log != nullptr) {
+        log->insert(log->end(), lines.begin(), lines.end());
+    }
+    // A picture already read is kept while its file is unchanged.
+    for (auto it = m_pictures.begin(); it != m_pictures.end();) {
+        std::error_code e;
+        const fs::path file = utf8_path(it->first.first);
+        const bool same = it->second.size == fs::file_size(file, e) && it->second.time == write_time(file);
+        it = same ? std::next(it) : m_pictures.erase(it);
+    }
+}
+
+namespace {
+
+icon_glyphs_ask ask_for(int item, int level, const std::string& name) {
+    icon_glyphs_ask ask = {};
+    ask.size = sizeof ask;
+    ask.item = item;
+    ask.level = level;
+    ask.name = name.empty() ? nullptr : name.c_str();
+    return ask;
+}
+
+}  // namespace
+
+bool IconPacks::find(int item, int level, const std::string& name, PackIcon& out, std::vector<std::string>* problems) const {
+    static const char kReader[] = "spiral-weapon-wheel";
+    icon_glyph glyph = {};
+    glyph.size = sizeof glyph;
+    const icon_glyphs_ask ask = ask_for(item, level, name);
+    if (item < 0 || !m_packs || icon_glyphs_find(m_packs.get(), &ask, &glyph) == 0) {
+        return false;
+    }
+    out = PackIcon{};
+    out.item = item;
+    out.file = glyph.file;
+    out.pack = glyph.pack;
+    out.whole = glyph.crop == 0;
+    const auto problem = [&](const std::string& what) {
+        if (problems != nullptr) {
+            problems->push_back(std::string(glyph.pack) + " (" + glyph.from + "): " + what);
+        }
+    };
+    // The wheel's "gold" of the first format is a hint of its own; a category it has not is none.
+    const char* const own_category = icon_glyphs_hint(&glyph, kReader, "category");
+    const std::string category = own_category != nullptr ? own_category : glyph.category;
+    out.has_category = parse_category(category, out.category);
+    if (const char* wrap = icon_glyphs_hint(&glyph, nullptr, "wrap")) {
+        out.wrap = std::strchr(wrap, '|') != nullptr ? wrap : "";
+    }
+    const auto colour = [&](const char* reader, const char* key, bool& has, look::Rgb& rgb) {
+        const char* const value = icon_glyphs_hint(&glyph, reader, key);
+        if (value == nullptr || has) {
+            return;
+        }
+        has = parse_colour(value, rgb);
+        if (!has) {
+            problem(std::string(key) + " \"" + value + "\" is not #RRGGBB");
+        }
+    };
+    colour(kReader, "wash", out.colours.has_wash, out.colours.wash);
+    colour(kReader, "glyph_color", out.colours.has_glyph, out.colours.glyph);
+    colour(nullptr, "colour", out.colours.has_glyph, out.colours.glyph);
+    colour(kReader, "selected_glyph_color", out.colours.has_selected, out.colours.selected);
+    return true;
+}
+
+std::string IconPacks::who(int item, int level, const std::string& name) const {
+    char line[1024] = {};
+    const icon_glyphs_ask ask = ask_for(item, level, name);
+    if (m_packs && item >= 0) {
+        icon_glyphs_who(m_packs.get(), &ask, line, sizeof line);
+    }
+    return line;
+}
+
+const PackIcon* IconPacks::own(int item) const {
+    const auto it = m_own.find(item);
+    return it == m_own.end() ? nullptr : &it->second;
 }
 
 const Picture* IconPacks::picture(const PackIcon& icon, std::string& why) {
-    auto it = m_pictures.find(icon.file);
+    const std::pair<std::string, bool> key{icon.file, icon.whole};
+    auto it = m_pictures.find(key);
     if (it == m_pictures.end()) {
         Cached c;
         std::error_code e;
-        c.size = fs::file_size(icon.file, e);
-        c.time = write_time(icon.file);
-        c.ok = load_glyph(icon.file, c.picture, c.why);
-        it = m_pictures.emplace(icon.file, std::move(c)).first;
+        const fs::path file = utf8_path(icon.file);
+        c.size = fs::file_size(file, e);
+        c.time = write_time(file);
+        c.ok = icon.whole ? load_whole_glyph(icon.file, c.picture, c.why) : load_glyph(icon.file, c.picture, c.why);
+        it = m_pictures.emplace(key, std::move(c)).first;
     }
     why = it->second.why;
     return it->second.ok ? &it->second.picture : nullptr;

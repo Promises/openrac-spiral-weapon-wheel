@@ -46,6 +46,7 @@ constexpr Disc kPal = {
 constexpr int kItems = 56;
 constexpr std::uint32_t kRecordSize = 0xE0;
 constexpr std::uint32_t kRecordWeapon = 0x00;     // int: a weapon (0: a gadget or another item)
+constexpr std::uint32_t kRecordVersion = 0x04;    // u8: its version, 0 (V1) to 3 (V4)
 constexpr std::uint32_t kRecordSlot = 0x0C;       // int: where it is worn: 0 the hand (DrawMenuItemGrid's slot)
 constexpr std::uint32_t kRecordClass = 0x14;      // int: its moby class (the cache's); 0 none
 constexpr std::uint32_t kRecordIcon = 0x3C;       // u16: its HUD icon (GetIconFrame's key)
@@ -173,12 +174,15 @@ std::string QuickSelect::name_of(int id) const {
 // Electrolyzer 0x26, the Infiltrator 0x33) are not on it. The same ids on every disc.
 constexpr int kWeaponsPage[] = {0x1E, 0x2A, 0x16, 0x18, 0x17, 0x29, 0x1A, 0x2D, 0x1F, 0x1D, 0x25, 0x1B,
                                 0x1C, 0x19, 0x20, 0x10, 0x12, 0x0C, 0x35, 0x0E, 0x11, 0x2B, 0x2C, 0x09};
+// The numbers the disc has no item for: a mod's new weapon can only be one of them.
+constexpr int kFreeItems[] = {0x01, 0x0B, 0x0F, 0x21, 0x22, 0x23, 0x28};
 constexpr int kGadgetsPage[] = {0x0D, 0x24, 0x27, 0x2E, 0x37};  // Swingshot, Dynamo, Thermanator, Tractor Beam, Hypnomatic
 
 // The items: the quick select's eight in their places (an empty one between two of them a hole,
 // so the numbers keep theirs), then every other item owned of the pause menu's Weapons and Gadgets
 // pages, in their order, that the hand holds (its record's slot 0: not the Clank Zapper), as the
-// RaC1 layer takes the pause menu's own pages.
+// RaC1 layer takes the pause menu's own pages; then a mod's own, in the disc's free numbers. An item
+// needs a picture: the game's icon, or a pack's glyph.
 std::vector<spiral::Item> QuickSelect::collect_items() const {
     const openrac::Memory m = m_mod->memory();
     const Disc::At at = here();
@@ -213,11 +217,15 @@ std::vector<spiral::Item> QuickSelect::collect_items() const {
         }
         return item;
     };
+    auto pictured = [&](int id) {
+        spiral::PackIcon icon;
+        return m.read<std::uint16_t>(record_of(id) + kRecordIcon) != 0 || packed(id, icon);
+    };
     std::vector<spiral::Item> items;
     bool taken[kItems] = {};
     for (int i = 0; i < 8; ++i) {
         const std::int32_t id = m.read<std::int32_t>(at.quick_select + static_cast<std::uint32_t>(i) * 4);
-        if (owned(id) && m.read<std::uint16_t>(record_of(id) + kRecordIcon) != 0) {
+        if (owned(id) && pictured(id)) {
             items.push_back(make(id, i + 1));
             taken[id] = true;
         } else {
@@ -231,13 +239,14 @@ std::vector<spiral::Item> QuickSelect::collect_items() const {
     }
     std::vector<int> pages(std::begin(kWeaponsPage), std::end(kWeaponsPage));
     pages.insert(pages.end(), std::begin(kGadgetsPage), std::end(kGadgetsPage));
+    pages.insert(pages.end(), std::begin(kFreeItems), std::end(kFreeItems));
     for (const int id : pages) {
         if (taken[id] || !owned(id)) {
             continue;
         }
         const std::uint32_t r = record_of(id);
-        if (m.read<std::int32_t>(r + kRecordSlot) != 0 || m.read<std::uint16_t>(r + kRecordIcon) == 0 ||
-            m.read<std::int16_t>(r + kRecordName) == 0 || m.read<std::int32_t>(r + kRecordClass) == 0) {
+        if (m.read<std::int32_t>(r + kRecordSlot) != 0 || m.read<std::int16_t>(r + kRecordName) == 0 ||
+            m.read<std::int32_t>(r + kRecordClass) == 0 || !pictured(id)) {
             continue;
         }
         items.push_back(make(id, 0));
@@ -249,13 +258,102 @@ std::vector<spiral::Item> QuickSelect::collect_items() const {
     return items;
 }
 
+int QuickSelect::version_of(int id) const {
+    return std::min<int>(m_mod->memory().read<std::uint8_t>(record_of(id) + kRecordVersion), 3) + 1;
+}
+
+bool QuickSelect::packed(int id, spiral::PackIcon& icon) const { return m_packs.find(id, version_of(id), name_of(id), icon); }
+
+void QuickSelect::tick() {
+    if (!m_places) {
+        return;
+    }
+    const openrac::Memory m = m_mod->memory();
+    const std::int32_t map = m.read<std::int32_t>(m_mod->relocate(m_disc->at.map_index));
+    if (map != m_packs_map) {
+        m_packs_map = map;
+        m_ahead = 0;
+        for (const auto& [key, picture] : m_pictures) {
+            if (picture.image != 0) {
+                m_mod->overlay_image_destroy(picture.image);
+            }
+        }
+        m_pictures.clear();
+        std::vector<std::string> lines;
+        m_packs.refresh(m_places(), &lines);
+        for (const std::string& line : lines) {
+            log(line);
+        }
+    }
+    // The pictures ahead of the opening, by the item and its version alone (its name takes a call of
+    // the game's, which a level still loading may not answer): the wheel asks again as it opens.
+    while (m_ahead < kItems) {
+        const int id = m_ahead++;
+        spiral::PackIcon icon;
+        if (m.read<std::uint8_t>(m_mod->relocate(m_disc->at.owned) + static_cast<std::uint32_t>(id)) != 0 &&
+            m_packs.find(id, version_of(id), std::string(), icon)) {
+            std::string why;
+            m_packs.picture(icon, why);
+            return;
+        }
+    }
+}
+
+void QuickSelect::attach_glyph(spiral::Item& item, std::uint32_t tint) {
+    const std::string name = name_of(item.id);
+    const int version = version_of(item.id);
+    const std::tuple<int, int, std::string> key{item.id, version, name};
+    auto found = m_pictures.find(key);
+    if (found == m_pictures.end()) {
+        ItemPicture made;
+        std::vector<std::string> problems;
+        if (m_packs.find(item.id, version, name, made.icon, &problems)) {
+            std::string why;
+            if (const spiral::Picture* p = m_packs.picture(made.icon, why)) {
+                made.image = m_mod->overlay_image_create(p->width, p->height, p->rgba.data(), true);
+                made.width = p->width;
+                made.height = p->height;
+            }
+            log("icon packs: " + m_packs.who(item.id, version, name) +
+                (made.image != 0 ? std::string() : ": cannot be used (" + (why.empty() ? "the port refused it" : why) + "): the game's icon"));
+            for (const std::string& problem : problems) {
+                log("icon packs: " + problem);
+            }
+        }
+        found = m_pictures.emplace(key, made).first;
+    }
+    const ItemPicture& picture = found->second;
+    if (picture.image == 0) {
+        return;
+    }
+    item.glyph = picture.image;
+    item.glyph_width = picture.width;
+    item.glyph_height = picture.height;
+    item.colours = picture.icon.colours;
+    // Its version's colour, which the game's white icon is shown in, unless the pack has its own.
+    if (!item.colours.has_glyph) {
+        item.colours.glyph = tint == 0 ? spiral::gc_look::kPackGlyphColour
+                                       : spiral::look::Rgb{static_cast<std::uint8_t>(tint), static_cast<std::uint8_t>(tint >> 8),
+                                                           static_cast<std::uint8_t>(tint >> 16)};
+        item.colours.has_glyph = true;
+    }
+    if (!item.colours.has_selected) {
+        item.colours.selected = item.colours.glyph;
+        item.colours.has_selected = true;
+    }
+}
+
 void QuickSelect::init(std::uint32_t record) {
     m_record = record;
-    m_wheel.open(collect_items(), m_look);
+    std::vector<spiral::Item> items = collect_items();
     m_tints.clear();
-    for (const spiral::Item& item : m_wheel.items()) {
+    for (spiral::Item& item : items) {
         m_tints.push_back(item.id != 0 ? item_colours(item.id).version : 0u);
+        if (item.id != 0) {
+            attach_glyph(item, m_tints.back());
+        }
     }
+    m_wheel.open(items, m_look);
     m_seed = m_seed * 2654435761u + 1u;
     m_wheel.seed(m_seed);
     m_armed = false;
@@ -461,9 +559,13 @@ std::int32_t QuickSelect::draw(std::uint32_t record) {
     auto game_y = [lines](float v) { return lines * 0.5f + v * lines; };
     const float open = std::clamp(static_cast<float>(m_open_fade) / 8.0f, 0.0f, 1.0f);
 
-    // The icons: the game's own HUD icons (their frame 0), in each panel.
+    // The icons: the game's own HUD icons (their frame 0), in each panel; not where a pack's glyph is
+    // (the overlay's: gc_paint.hpp).
     for (const spiral::Icon& icon : spiral::gc_icons(f)) {
         const spiral::Item& item = m_wheel.items()[static_cast<std::size_t>(icon.item)];
+        if (item.glyph != 0) {
+            continue;
+        }
         const int w = std::max(1, static_cast<int>(std::lround(icon.size * kAcrossPerHeight)));
         const int h = std::max(1, static_cast<int>(std::lround(icon.size * lines)));
         const int alpha = static_cast<int>(std::lround(kFullAlpha * icon.alpha * open));
@@ -575,6 +677,7 @@ QuickSelect::Picture QuickSelect::picture() const {
     // The game's tint at its full level (10 x 4.8 of 128), faded with the quick select's opening.
     p.tint = kTintAlpha * std::clamp(static_cast<float>(m_open_fade) / 8.0f, 0.0f, 1.0f);
     p.frame = m_wheel.frame();
+    p.frame.glyph_fade = std::clamp(static_cast<float>(m_open_fade) / 8.0f, 0.0f, 1.0f);
     p.frame.lines = pal() ? kLinesPal : kLinesNtsc;
     const int selected = p.frame.selected;
     if (m_wheel.is_item(selected)) {

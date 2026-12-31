@@ -40,11 +40,18 @@ distance from the pointer, size, fade and highlight; the art's sizes, radii and 
 them. The mod's tests (`src/spiral_test.cpp`) write the XML's formulas out as it evaluates them and
 check the port against them.
 
+## The icon glyphs reader
+
+`src/icon_glyphs/`: the reader of the common icon glyphs format, copyright (c) 2026 Henning Berge
+(<https://github.com/Promises/icon-glyphs>, `reader/`, commit
+`c9a4c7e8d4e6c8e2ac988faa08c62ded620a687e`), unchanged. It finds the icon packs and says which one
+counts. GPL-2.0-or-later, used here under the GPL version 3 ([LICENSE](LICENSE)).
+
 ## stb_image
 
 `src/third_party/stb_image.h`: stb_image v2.34 by Sean Barrett and contributors
 (<https://github.com/nothings/stb>, commit `6b5799bae8a1fe3792691ef4b72ae26434c3e799`), unchanged.
-It reads PNG glyphs (`src/spiral/icon_packs.cpp`). Public domain, or the MIT License (its own
+It reads PNG glyphs (`src/spiral/icon_packs.cpp`, `src/icon_glyphs/`). Public domain, or the MIT License (its own
 notice, at the file's end, gives both).
 
 ## nanosvg

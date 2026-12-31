@@ -40,6 +40,10 @@ constexpr float kBarHeight = 0.10f, kBarBelow = 0.06f, kBarEdge = 1.0f, kBarInse
 
 // The icon: 0.70 of the height square, 0.04 of it above the panel's middle.
 constexpr float kIcon = 0.70f, kIconUp = 0.04f;
+// An icon pack's glyph in its place: its larger side as large as the game's symbols are inside their
+// icons. Its colour is its item's version's, the game's; this (the base version's) without one.
+constexpr float kPackGlyph = 0.63f;
+constexpr Rgb kPackGlyphColour = {0xAE, 0xEE, 0xEE};
 
 // The pill (a quick select number): 24 x 18, round ends of 8, graded #F4F6F7 to #9AA3A8 top to
 // bottom, a 2 wide #16222A edge, its middle 4 in from the panel's right and 2 below its top; the

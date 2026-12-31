@@ -57,6 +57,7 @@ struct Slot {
     look::Category category = look::Category::Weapon;  // its item's
     // Its colours (its category's, or its pack's): the wash, the glyph, the glyph when selected.
     look::Rgb wash{}, glyph_colour{}, selected_colour{};
+    bool own_wash = false;   // the wash is its pack's
     bool selected = false;   // the pointer is on it
     float angle_deg = 0;     // its middle, degrees counter-clockwise from 3 o'clock
     float radius = 0;        // to the panel's middle, the design's pixels (before the push)
@@ -104,6 +105,7 @@ struct Badge {
 // What a frame draws. Places are screen heights from the screen's middle, y down; the slots'
 // radii and the look's sizes are the design's pixels, times `unit`.
 struct Frame {
+    float glyph_fade = 1;     // the glyphs' opacity over the slots' (the Going Commando look's opening)
     std::vector<Slot> slots;  // in the order drawn: the outer first, the selected last
     std::vector<Icon> icons;
     std::vector<Badge> badges;

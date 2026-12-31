@@ -26,39 +26,29 @@ an equipment mod for its new weapon, a texture or icon pack maker for any item, 
 their own taste. No dependency on this mod is needed; without the wheel the folder is ignored.
 [ICONS.md](ICONS.md) has the full spec.
 
-- **Where:** a folder `spiral-wheel-icons/` in your mod's own folder
-  (`<plugins>/<your mod>/spiral-wheel-icons/`). Players put theirs in
-  `<plugins>/spiral-weapon-wheel/icons/`.
-- **What:** an `icons.json` and the glyph files beside it. The smallest pack:
+- **Which format:** [icon glyphs](https://github.com/Promises/icon-glyphs), a common format that other
+  mods read too. The wheel reads it in both games, by the format's own rule for which pack counts.
+- **Where:** a folder `icon-glyphs/` in your mod's assets folder. Players put theirs in
+  `<data>/icon-glyphs/`, above all mods.
+- **What:** an `icons.json` and the drawings beside it. The smallest pack:
 
   ```json
   {
-    "format": 1,
+    "format": 2,
     "name": "Laser Pistol",
     "author": "A. Modder",
     "license": "CC BY 4.0",
-    "icons": [
-      {"game": "rac1", "item": "0x24", "glyph": "laser-pistol.svg", "category": "weapon"}
+    "glyphs": [
+      {"game": "rac1", "item": "0x24", "only_if_name": ["Laser Pistol"], "glyph": "laser-pistol.svg", "category": "weapon"}
     ]
   }
   ```
 
-  Without an `icons.json`, plain files named by item id also work:
-  `<pack>/rac1/0a.svg` (hexadecimal) replaces the Bomb Glove.
-- **The glyph:** an SVG with one `<path fill="currentColor" d="..."/>` on
-  `viewBox="0 0 256 256"`, flat, with no shadow or outline (the wheel colours it and adds its own
-  shadow). A PNG works too: white on transparent, 128 px or more.
-- **The item:** `item` is the game's item id, a number or a hex string (`10`, `"0x0A"`). A weapon a
-  mod registers takes one of the port's extension items (1 or 36 today); give your icon that id.
-- **Colours:** `category` (`weapon`, `gold`, `gadget`, `pack`, `head`, `feet`, `item`) picks the
-  slot's wash and the glyph's tint, as the game colours its icons; `wash`, `glyph_color` and
-  `selected_glyph_color` (`"#RRGGBB"`) override them. A weapon whose gold version the player owns
-  turns gold by itself.
-- **Long names:** `"wrap": "Hydro-|displacer"` says where a long single-word name may break onto two
-  lines in the wheel's small middle disc (used only when it matches the game's name exactly).
-- **Precedence:** the built-in pack, then mods' packs (by folder name), then the player's own; a
-  later pack's icon for an item replaces an earlier one, and the log says so. An item no pack
-  draws gets a glyph made from your own disc data, else the game's icon.
+- **The glyph:** an SVG of `<path fill="currentColor" d="..."/>`, flat, with no shadow or outline (the
+  wheel colours it and adds its own shadow). A PNG works too: white on transparent, 128 px or more.
+- **In Going Commando** the disc's own items keep the game's icons. A pack's glyph goes over them, in
+  the colour of the weapon's version.
+- **Packs in the wheel's first format** (`spiral-wheel-icons/`) go on working.
 
 ## What it does
 
@@ -266,11 +256,10 @@ relocation.
   loop's slot in the stick's direction (onto the nearest item if that slot has none); after it the
   stick turns the pointer as Prey Menu's does, and the d-pad steps through the items in index
   order.
-- **The glyphs** come from icon packs ([ICONS.md](ICONS.md) is the guide for making one). The
-  mod's own glyphs are a pack (`assets/glyphs/rac1/`: 38 original SVG drawings and their
-  `icons.json`), read by the same loader as any other. Packs from other mods
-  (`<plugins>/<mod>/spiral-wheel-icons/`) and the player's own (`<plugins>/spiral-weapon-wheel/icons/`)
-  come after it, and a later pack's icon replaces an earlier one, with a line in the log. An SVG is
+- **The glyphs** come from icon packs ([ICONS.md](ICONS.md) is the guide for making one). Which
+  pack counts for an item is decided by the common format's own reader (`src/icon_glyphs/`), and the log
+  says whose it is. The mod's own glyphs (`assets/glyphs/rac1/`: 38 original SVG drawings and their
+  `icons.json`) lie under all packs. An SVG is
   drawn at 256 pixels (nanosvg) and cropped to its shape. A PNG's alpha is the shape. The wheel
   colours each glyph by its category, the game's own grouping: the Quick Select page's weapons and
   hand gadgets; the pause menu's pack, head and foot grids; other items. A pack may name its own
@@ -439,7 +428,7 @@ The tests:
 - The Going Commando layer (`src/rac2/`) has no fake-game test yet: it was checked in game on
   NTSC-U v2.00 (scripted runs and play), the shared spiral and its painter by the tests above.
 - `src/icons_test.cpp`: the WAD reader, a level's HUD set from a synthetic data file, the JSON
-  reader, icon packs (ICONS.md's example, bad entries, plain files, the order they count in, the
+  reader, icon packs (both formats, bad entries, plain files, whose glyph counts, broken packs, the
   pictures kept until a file changes), and the mod's own pack through the same loader: all 38
   drawings drawn, each at its category.
 
