@@ -173,6 +173,13 @@ presentation weapon's) or a glyph. Its HUD icon is usually a retail weapon's, so
    number (`"item": "0x24"` for 36) and `only_if_name` with your weapon's name, since another mod may use
    the same number.
 2. Give it `"category": "weapon"`, or nothing: a registered weapon is a weapon.
+3. A mod with code must copy its assets folder into its package itself, since the SDK's
+   `openrac_add_mod` does not. After that call, in `CMakeLists.txt` (`my_mod` is your target):
+
+   ```cmake
+   get_target_property(package my_mod OPENRAC_MOD_PACKAGE_DIR)
+   file(COPY assets DESTINATION "${package}")
+   ```
 
 That is all. No dependency on this mod is needed: without the wheel, the folder is ignored. With a glyph,
 your weapon needs no HUD icon to be on the wheel. In Going Commando the same goes for a weapon in one of

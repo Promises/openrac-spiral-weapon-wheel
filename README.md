@@ -159,6 +159,9 @@ the commit that merged #1380 (`48d084073`, mod interface 1.43), until an SDK rel
 
 Ratchet & Clank PAL and NTSC-U; Going Commando NTSC-U (v1.01, v2.00) and PAL.
 
+2.1.0 was run in the game on Ratchet & Clank NTSC-U and Going Commando NTSC-U v1.01 and v2.00. Not run:
+both PAL discs.
+
 ## Compatibility
 
 - **Weapon Wheel Pause** (`weapon-wheel-pause`, Going Commando's quick select) conflicts, because both
