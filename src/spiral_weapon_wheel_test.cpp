@@ -23,6 +23,7 @@
 
 #include "gc/rac1_shim.hpp"
 #include "icons_test_data.hpp"
+#include "glyph_service_stub.hpp"
 #include "spiral/icon_packs.hpp"
 #include "spiral/json.hpp"
 #include "spiral/paint.hpp"
@@ -87,7 +88,7 @@ struct Fake {
     // The player's disc data (a level's data file: icons_test_data.hpp) and the icon folders; none
     // unless a test gives them.
     std::string level_file;
-    spiral::PackPlaces icon_packs{"rac1", "", "", ""};
+    std::vector<glyph_stub::Glyph> glyphs;  // the core mod's answers
     bool mask_dpad_pressed = false;
     gcw::Disc d{};
     gc::Memory m{};
@@ -601,7 +602,10 @@ void set_up(Fake& f, bool ntsc, bool pause, std::uint32_t exe_shift = 0) {
         return static_cast<int>(std::strlen(text)) * (size == gc::TextSize::Small ? 7 : 10);
     };
     g.level_data_path = [](int) { return g_fake->level_file; };
-    g.icon_packs = [] { return g_fake->icon_packs; };
+    g.icon_glyphs = [] {
+        glyph_stub::glyphs() = g_fake->glyphs;
+        return glyph_stub::service();
+    };
     g.create_image = [](int width, int height, const std::uint8_t* rgba) {
         // A glyph: a picture of its own, with something drawn in it.
         int ink = 0;
@@ -1360,41 +1364,17 @@ void test_icon_sources() {
     const test_data::LevelData level = test_data::level_data(ring, {});
     const fs::path data = root / "data.bin";
     std::ofstream(data, std::ios::binary).write(reinterpret_cast<const char*>(level.bytes.data()), static_cast<std::streamsize>(level.bytes.size()));
-    auto write = [](const fs::path& path, const std::string& text) {
-        fs::create_directories(path.parent_path());
-        std::ofstream(path, std::ios::binary) << text;
-    };
-    auto square = [](int size) {
-        const int at = (256 - size) / 2;
-        return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path fill=\"currentColor\" d=\"M" +
-               std::to_string(at) + " " + std::to_string(at) + "h" + std::to_string(size) + "v" + std::to_string(size) + "h-" +
-               std::to_string(size) + "z\"/></svg>";
-    };
-    // A mod's pack: 0x13 as an "item" with its own wash; the player's own plain file for 0x12.
-    const fs::path mod = root / "plugins" / "a-mod" / "spiral-wheel-icons";
-    write(mod / "icons.json", R"({"format": 1, "name": "A Mod", "icons": [
-        {"game": "rac1", "item": "0x13", "glyph": "t.svg", "category": "item", "wash": "#102030"}]})");
-    write(mod / "t.svg", square(90));
-    const fs::path player = root / "plugins" / "spiral-weapon-wheel" / "icons";
-    write(player / "rac1" / "12.svg", square(40));
+    // The core mod's answers: the wheel's own glyphs for all but item 36; a mod's for 0x13 with its own wash, for
+    // item 1, which has no HUD icon, and for 0x11 another when it is gold, with something behind it.
     Fake f;
     f.level_file = data.string();
-    f.icon_packs = {"rac1", (root / "plugins").string(), (root / "data").string(), std::string(SPIRAL_SOURCE_DIR) + "/assets/glyphs/rac1"};
-    // Two more mods, in the common format: a weapon of its own in item 1, which has no HUD icon, and a
-    // drawing of the Taunter that cannot be drawn. The player's own Pyrocitor, in one place for all.
-    const fs::path arms = root / "plugins" / "arms" / "assets" / "icon-glyphs";
-    write(root / "plugins" / "arms" / "openrac-mod.json", R"({"format": 2, "id": "arms", "assets": "assets"})");
-    write(arms / "icons.json", R"({"format": 2, "name": "Arms", "glyphs": [
-        {"game": "rac1", "item": 1, "only_if_name": ["New Gun"], "glyph": "new.svg", "category": "gadget", "hints": {"colour": "#405060"}},
-        {"game": "rac1", "item": "0x0E", "glyph": "broken.svg"},
-        {"game": "rac1", "item": "0x10", "glyph": "new.svg"},
-        {"game": "rac1", "item": "0x11", "glyph": "new.svg", "levels": [{"from": 2, "glyph": "gold.svg", "crop": false}]}]})");
-    write(arms / "new.svg", square(100));
-    write(arms / "gold.svg", square(120));
-    write(arms / "broken.svg", "<svg");
-    write(root / "data" / "icon-glyphs" / "mine" / "rac1" / "10.svg", square(60));
-    write(root / "plugins" / "plugins.json", R"({"format": 1, "mods": [
-        {"id": "a-mod", "enabled": true}, {"id": "nothing", "enabled": true}, {"id": "arms", "enabled": true}]})");
+    for (int id = 2; id < 0x24; ++id) {
+        const bool gadget = id == 0x0C || id == 0x16 || id == 0x1A || id == 0x1B || id == 0x1F || id == 0x20;
+        f.glyphs.push_back({id, 1, "Own", "own:spiral-weapon-wheel", "own.svg", gadget ? "gadget" : "weapon", "", 100, false, {}, {}});
+    }
+    f.glyphs.push_back({0x13, 1, "A Mod", "mod:a-mod", "t.svg", "item", "", 92, false, {{"spiral-weapon-wheel/wash", "#102030"}}, {}});
+    f.glyphs.push_back({1, 1, "Arms", "mod:arms", "new.svg", "gadget", "New Gun", 102, false, {{"/colour", "#405060"}}, {}});
+    f.glyphs.push_back({0x11, 2, "Arms", "mod:arms", "gold.svg", "weapon", "", 256, false, {}, {"#010203"}});
     set_up(f, true, false);
     // An equipment mod's weapon in item 36 (owned, its icon in its definition, no pack draws it);
     // item 1 owned without an icon, but with a pack's glyph. 0x11 gold.
@@ -1405,8 +1385,6 @@ void test_icon_sources() {
     f.wr<std::uint8_t>(f.d.gold + 0x11, 1);
     stale_pages(f, true);  // game memory's pages are noise: nothing is read from them
     CHECK(f.logged("level 0: its HUD set read from"));
-    CHECK(f.logged("the wheel's own glyphs, for items no pack has: \"Spiral Weapon Wheel glyphs\""));
-    CHECK(f.logged("icon-glyphs: \"A Mod\" (mod:a-mod)") && f.logged("icon-glyphs: \"Arms\" (mod:arms)"));
     const std::vector<spiral::Item> items = gc::shim().collect_items();
     std::map<int, spiral::Item> by_id;
     for (const spiral::Item& it : items) {
@@ -1420,24 +1398,20 @@ void test_icon_sources() {
     // The built-in glyphs: weapons blue, the hand gadgets green (the Quick Select page's grids).
     CHECK(by_id.count(0x0A) && by_id[0x0A].category == C::Weapon && !by_id[0x0A].colours.has_wash);
     CHECK(by_id.count(0x0C) && by_id[0x0C].category == C::Gadget);
-    CHECK(f.logged("the icon of item 0xA (HUD icon 0xE90A, frame ") && f.logged("the wheel's own glyphs's") &&
-          f.logged("bomb-glove.svg"));
+    CHECK(f.logged("the icon of item 0xA (HUD icon 0xE90A, frame ") && f.logged("Own's own.svg") &&
+          f.logged("icon packs: \"A Mod\" (mod:a-mod)") && !f.logged("(own:"));
     // Gold: a weapon whose gold version is owned (its frame 4, as the pause menu's).
     CHECK(by_id.count(0x11) && by_id[0x11].category == C::Gold);
-    // The mod's pack: its category and wash. The player's file: over the built-in, the item's category.
+    // The mod's pack: its category and wash.
     CHECK(by_id.count(0x13) && by_id[0x13].category == C::Item && by_id[0x13].colours.has_wash &&
           by_id[0x13].colours.wash.b == 0x30);
-    CHECK(by_id.count(0x12) && by_id[0x12].category == C::Weapon && by_id[0x12].glyph_width == 42);
+    CHECK(by_id.count(0x12) && by_id[0x12].category == C::Weapon);
     // Gold is level 2: the pack's drawing for it, with its whole view box.
     CHECK(by_id[0x11].glyph_width == 256 && by_id[0x11].glyph_height == 256);
+    CHECK(by_id[0x11].behind.size() == 1u && by_id[0x11].behind[0].colour.b == 3 && by_id[0x12].behind.empty());
     // The new weapon in item 1: on the wheel by its glyph alone (its name is not known to a mod), in the colour its pack hints at.
     CHECK(by_id.count(1) == 1 && by_id[1].glyph_width == 102 && by_id[1].category == C::Gadget && by_id[1].colours.has_glyph &&
           by_id[1].colours.glyph.r == 0x40 && !by_id[1].colours.has_selected);
-    // The player's over the mod's; and the log says whose.
-    CHECK(by_id.count(0x10) && by_id[0x10].glyph_width == 62);
-    CHECK(f.logged("(player:mine), over \"Arms\" (mod:arms)"));
-    // A drawing that cannot be drawn: the wheel's own instead, and why.
-    CHECK(by_id.count(0x0E) && by_id[0x0E].glyph_width > 64 && f.logged("broken.svg cannot be used (") && f.logged("taunter.svg"));
     // Item 36: no pack draws it, so the glyph made from the disc's HUD set; a weapon.
     CHECK(by_id.count(36) == 1);
     if (by_id.count(36) == 1) {
@@ -1458,13 +1432,8 @@ void test_icon_sources() {
     gc::shim().menu_grid_draw();
     CHECK_EQ(f.images.size(), made);
     CHECK(!f.logged("in the pause menu"));
-    // A file changed: nothing until the next level's load; then the new picture, the old let go.
-    write(player / "rac1" / "12.svg", square(80));
-    for (const spiral::Item& it : gc::shim().collect_items()) {
-        if (it.id == 0x12) {
-            CHECK_EQ(it.glyph_width, 42);
-        }
-    }
+    // Another glyph counts: nothing until the next level's load; then the new picture, the old let go.
+    f.glyphs.push_back({0x12, 1, "Mine", "player:mine", "p.svg", "", "", 82, false, {}, {}});
     const std::size_t let_go = f.destroyed.size();
     gc::shim().connect(f.level + 1);
     CHECK(f.destroyed.size() - let_go >= by_id.size());
@@ -1561,17 +1530,8 @@ void test_panel_art() {
 // items past the game's tables, ids up to 0x12345; the wheel offers them all after the game's,
 // steps through every one, and an icon pack draws the highest by its id.
 void test_many_items() {
-    namespace fs = std::filesystem;
-    const fs::path many = fs::temp_directory_path() /
-                          ("spiral-many-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    const fs::path pack = many / "icon-glyphs";
-    fs::create_directories(pack);
-    std::ofstream(pack / "icons.json") << R"({"format": 1, "name": "Many", "icons": [
-        {"game": "rac1", "item": "0x12345", "glyph": "far.svg", "category": "item"}]})";
-    std::ofstream(pack / "far.svg") << "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path "
-                                       "fill=\"currentColor\" d=\"M28 28h200v200h-200z\"/></svg>";
     Fake f;
-    f.icon_packs = {"rac1", "", many.string(), ""};
+    f.glyphs = {{0x12345, 1, "Many", "mod:many", "far.svg", "item", "", 200, false, {}, {}}};
     set_up(f, true, false);
     std::vector<std::int32_t> ids;
     for (int i = 0; i < 59; ++i) {
@@ -1618,7 +1578,6 @@ void test_many_items() {
     CHECK(seen.size() == 74u);
     CHECK(!spiral::paint(w.frame()).empty());
     gc::shim().connect(f.level);
-    fs::remove_all(many);
 }
 
 // The middle's text (1.4.2). The room pinned to the game's units: 384 across a screen height (512

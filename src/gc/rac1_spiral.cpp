@@ -348,11 +348,11 @@ std::uint16_t Shim::item_icon(std::int32_t id, std::uint16_t fallback) const {
 //   1. an icon pack's glyph for the item (icon_packs.hpp: the common reader says whose), asked for
 //      at its level (2: its gold version) and under the name shown, with the pack's category and
 //      colours if it gives them;
-//   2. the mod's own glyph for it;
-//   3. the glyph the mod makes from the item's HUD icon in the level's own HUD set, which it reads
+//      (the mod's own glyph for it is one of them, its fallback: under every other mod's pack);
+//   2. the glyph the mod makes from the item's HUD icon in the level's own HUD set, which it reads
 //      from the player's disc data (hud_set.hpp: the game's copy is only there in the pause menu);
 //      without the disc data, from game memory as 1.1.2 did (capture_glyph);
-//   4. none: the game's own icon is drawn (spiral_draw).
+//   3. none: the game's own icon is drawn (spiral_draw).
 // Its colours are its category's (look.hpp): the game's grouping of the item (collect_items), or
 // its pack's; a weapon whose gold version the player owns (gold_weapon_purchased, the flag the pause
 // menu draws icon frame 4 by: games/rac1/decomp src/game/ui/pause.c:2977) is gold. Made once a
@@ -370,43 +370,34 @@ void Shim::attach_glyph(spiral::Item& item) {
     if (found == m_item_icons.end()) {
         ItemPicture made;
         std::string source = "none: the game's own icon";
-        auto create = [&](const spiral::Picture& p) {
-            made.image = game.create_image(p.width, p.height, p.rgba.data());
-            made.width = p.width;
-            made.height = p.height;
-            return made.image != 0;
-        };
         hud::Indexed picture;
-        std::string why;
-        std::string unusable;  // drawings that could not be drawn
-        auto draw = [&](const spiral::PackIcon& pack, const std::string& whose) {
-            const spiral::Picture* drawn = m_icon_packs.picture(pack, why);
-            if (drawn == nullptr || !create(*drawn)) {
-                unusable += whose + "'s " + pack.file + " cannot be used (" + (why.empty() ? "the port refused it" : why) + "); ";
-                return false;
-            }
-            made.has_pack = true;
-            made.pack = pack;
-            source = unusable + whose + "'s " + pack.file;
-            return true;
-        };
         spiral::PackIcon pack;
         std::vector<std::string> problems;
         const int level = gold ? 2 : 1;
         const std::string name = pack_name(item.id, gold);
-        const bool packed = m_icon_packs.find(item.id, level, name, pack, &problems);
-        if (packed) {
-            log_once("whose " + std::to_string(m_level_number) + " " + std::to_string(item.id) + " " + std::to_string(level),
-                     "icon packs: " + m_icon_packs.who(item.id, level, name));
+        if (m_icon_packs.find(item.id, level, name, pack, &problems)) {
+            const std::string who = m_icon_packs.who(item.id, level, name);
+            if (who.substr(0, who.find(", over ")).find("(own:") == std::string::npos) {  // not the wheel's own
+                log_once("whose " + std::to_string(m_level_number) + " " + std::to_string(item.id) + " " + std::to_string(level),
+                         "icon packs: " + who);
+            }
+            made.image = game.create_image(pack.glyph.width, pack.glyph.height, pack.glyph.rgba);
+            made.width = pack.glyph.width;
+            made.height = pack.glyph.height;
+            made.has_pack = made.image != 0;
+            for (std::size_t i = 0; made.has_pack && i < pack.behind.size(); ++i) {
+                const spiral::GlyphPixels& p = pack.behind[i];
+                made.behind.push_back({game.create_image(p.width, p.height, p.rgba), p.has_colour, p.colour});
+            }
+            made.pack = pack;
         }
         for (const std::string& problem : problems) {
             log_once("pack " + problem, "icon packs: " + problem);
         }
-        const spiral::PackIcon* const own = m_icon_packs.own(item.id);
-        if ((packed && draw(pack, "the icon pack " + pack.pack)) || (own != nullptr && draw(*own, "the wheel's own glyphs"))) {
-            // drawn
+        if (made.has_pack) {
+            source = made.pack.pack + "'s " + made.pack.file;
         } else if (disc && m_hud.frame_picture(frame, picture)) {
-            source = unusable;
+            source.clear();
             spiral::Palette palette{};
             std::copy(picture.palette.begin(), picture.palette.end(), palette.begin());
             const spiral::Glyph g = spiral::make_glyph(picture.indices.data(), picture.width, picture.height, palette);
@@ -453,6 +444,7 @@ void Shim::attach_glyph(spiral::Item& item) {
     item.glyph = found->second.image;
     item.glyph_width = found->second.width;
     item.glyph_height = found->second.height;
+    item.behind = found->second.behind;
     if (found->second.has_pack) {
         const spiral::PackIcon* const pack = &found->second.pack;
         if (pack->has_category) {
@@ -625,6 +617,9 @@ void Shim::forget_glyphs() {
     for (const auto& [key, picture] : m_item_icons) {
         if (picture.image != 0 && game.destroy_image) {
             game.destroy_image(picture.image);
+            for (const spiral::Item::Behind& b : picture.behind) {
+                game.destroy_image(b.image);
+            }
         }
     }
     m_item_icons.clear();

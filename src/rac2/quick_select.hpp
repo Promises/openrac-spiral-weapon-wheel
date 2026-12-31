@@ -96,11 +96,12 @@ public:
     void set_look(const spiral::Look& look) { m_look = look; }
     void set_click(bool on) { m_click = on; }
 
-    // Where the icon packs are (icon_packs.hpp). An item a mod's or the player's pack has a glyph for
-    // is drawn with it, in its version's colour, over the game's icon; every other with the game's.
-    void set_packs(std::function<spiral::PackPlaces()> places) { m_places = std::move(places); }
-    // Once a tick: the packs read again when another level is loaded, then one glyph's picture made
-    // a tick (3 to 10 ms each), so that the wheel's opening does not wait for them.
+    // The core mod's service (icon_packs.hpp). An item a mod's or the player's pack has a glyph for is
+    // drawn with it, in its version's colour, over the game's icon; every other with the game's. A
+    // base pack's glyph (the core mod's own) is only for an item without an icon.
+    void set_glyphs(const icon_glyphs_service* service) { m_packs.connect(service); }
+    // Once a tick: one glyph's picture asked for after the packs were read (3 to 10 ms each), so that
+    // the wheel's opening does not wait for them.
     void tick();
 
     void init(std::uint32_t record);
@@ -150,13 +151,13 @@ private:
     int m_open_fade = 0;       // the record's own fade (its fade[0]), 0 to 8
     std::uint32_t m_seed = 1;
     std::chrono::steady_clock::time_point m_last_draw{};
-    std::function<spiral::PackPlaces()> m_places;
     spiral::IconPacks m_packs;
-    int m_packs_map = -1000;  // the level the packs were read for
+    std::uint32_t m_generation = 0;  // the packs' (icon_packs.hpp), as last seen; 0 none yet
     int m_ahead = 0;          // the next item whose picture tick makes
     struct ItemPicture {
         int image = 0, width = 0, height = 0;  // 0: none
-        spiral::PackIcon icon;
+        spiral::Item::Colours colours;
+        std::vector<spiral::Item::Behind> behind;
     };
     std::map<std::tuple<int, int, std::string>, ItemPicture> m_pictures;  // by item, version and name
     int m_name_lines = 1;  // the middle's name as last drawn: on one line or two (the overlay's bar follows)

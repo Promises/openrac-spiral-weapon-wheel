@@ -28,6 +28,13 @@ struct Item {
     int glyph = 0;
     int glyph_width = 0;
     int glyph_height = 0;
+    // What lies behind its glyph (icon_packs.hpp), the lowest first, each on the glyph's own square.
+    struct Behind {
+        int image = 0;
+        bool has_colour = false;  // its pack's; else the wash's
+        look::Rgb colour{};
+    };
+    std::vector<Behind> behind;
     // Its category (look.hpp: the game's menu groups): its slot's wash and its glyph's colour.
     look::Category category = look::Category::Weapon;
     // An icon pack's own colours for it, over its category's (icon_packs.hpp: wash, glyph_color,
@@ -67,6 +74,7 @@ struct Slot {
     int glyph = 0;
     int glyph_width = 0;
     int glyph_height = 0;
+    std::vector<Item::Behind> behind;  // Item::behind
     int badge = 0;           // its quick select number, 1 to 8; 0 none
     // Its flash of static now (look.hpp: 0 none to 1), and the noise's offset in texels.
     float flash = 0;

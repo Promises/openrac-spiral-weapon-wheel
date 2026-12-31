@@ -294,19 +294,24 @@ Fn optional_function(openrac::Mod& mod, const char* name) {
     return mod.function<Fn>(name);
 }
 
-// Where the icon packs are (icon_packs.hpp): the mods' in the plugins folder, the player's in the
-// game's data folder; and this mod's own glyphs, where it has some for the game.
-spiral::PackPlaces pack_places(const openrac::Mod& mod) {
-    spiral::PackPlaces places;
-    places.game = std::string(mod.game());
-    places.plugins = mod.plugins_folder();
-    if (mod.game_data_dir(places.game, places.data) <= 0) {
-        places.data.clear();
-    }
-    if (places.game == "rac1") {
-        places.own = package_folder(mod) + "/assets/glyphs/rac1";
-    }
-    return places;
+// The core mod's service (icon_packs.hpp), asked for once every mod has loaded. The manifest requires the
+// core mod, so it is there; without it the wheels still work, with the game's own icons.
+const icon_glyphs_service* g_glyphs = nullptr;
+
+void ask_for_glyphs(openrac::Mod& mod) {
+    mod.on_mods_loaded([m = &mod] {
+        g_glyphs = m->service<icon_glyphs_service>(ICON_GLYPHS_SERVICE, 1);
+        if (g_glyphs == nullptr) {
+            m->warn(std::string(kName) + ": the mod icon-glyphs offers no glyphs: the game's own icons");
+            return;
+        }
+        if (m->game() == "rac1") {
+            // This mod's own drawings, for this wheel alone.
+            g_glyphs->add_fallback(kId, (package_folder(*m) + "/assets/glyphs/rac1").c_str());
+        } else {
+            g_rac2.set_glyphs(g_glyphs);
+        }
+    });
 }
 
 void connect_game(openrac::Mod& mod, bool ntsc) {
@@ -447,7 +452,7 @@ void connect_game(openrac::Mod& mod, bool ntsc) {
         std::string data;
         return m->game_data_dir(game, data) > 0 ? gcw::hud::level_data_path(data, game, level) : std::string();
     };
-    g.icon_packs = [m] { return pack_places(*m); };
+    g.icon_glyphs = [] { return g_glyphs; };
 
     // The math: Ratchet & Clank's own where its build has them by these names.
     if (const auto f = optional_function<float (*)(float)>(mod, n.square_root)) g.square_root = f;
@@ -493,7 +498,7 @@ void load_rac2(openrac::Mod& mod) {
     }
     g_mod = &mod;
     g_rac2.connect(mod, *disc);
-    g_rac2.set_packs([] { return pack_places(*g_mod); });
+    ask_for_glyphs(mod);
     mod.on_frame([] { g_rac2.tick(); });
     read_settings_rac2(mod);
     make_art(mod);
@@ -532,6 +537,7 @@ void load(openrac::Mod& mod) {
     }
     g_mod = &mod;
     connect_game(mod, ntsc);
+    ask_for_glyphs(mod);
     read_settings(mod);
     make_art(mod);
 
@@ -584,4 +590,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("spiral-weapon-wheel", "2.1.0", load)
+OPENRAC_MOD_CPP("spiral-weapon-wheel", "3.0.0", load)

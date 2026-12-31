@@ -193,8 +193,8 @@ void Shim::log_once(const std::string& key, const std::string& line, bool warnin
     }
 }
 
-// The level's HUD set from the player's disc data (hud_set.hpp), and the icon packs read again
-// (icon_packs.hpp): at each level's load, so a changed pack counts from the next level on.
+// The level's HUD set from the player's disc data (hud_set.hpp). The icon packs the core mod reads again by
+// itself as a level loads (icon_packs.hpp).
 void Shim::load_level_icons(int level) {
     m_hud = hud::HudSet{};
     if (level >= 0 && game.level_data_path) {
@@ -217,13 +217,7 @@ void Shim::load_level_icons(int level) {
                                                          why + "): the icons from game memory, as before");
         }
     }
-    if (game.icon_packs) {
-        std::vector<std::string> lines;
-        m_icon_packs.refresh(game.icon_packs(), &lines);
-        for (const std::string& line : lines) {
-            log_once("packs " + std::to_string(level) + " " + line, line);
-        }
-    }
+    m_icon_packs.connect(game.icon_glyphs ? game.icon_glyphs() : nullptr);
 }
 
 void Shim::connect(int level) {

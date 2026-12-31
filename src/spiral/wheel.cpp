@@ -433,6 +433,7 @@ Frame Wheel::frame() const {
             s.glyph = item->glyph;
             s.glyph_width = item->glyph_width;
             s.glyph_height = item->glyph_height;
+            s.behind = item->behind;
             s.badge = item->hot;
             s.equipped = item->equipped;
             s.xp = item->xp;

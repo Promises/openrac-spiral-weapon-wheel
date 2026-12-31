@@ -40,43 +40,11 @@ distance from the pointer, size, fade and highlight; the art's sizes, radii and 
 them. The mod's tests (`src/spiral_test.cpp`) write the XML's formulas out as it evaluates them and
 check the port against them.
 
-## The icon glyphs reader
+## The icon glyphs service's headers
 
-`src/icon_glyphs/`: the reader of the common icon glyphs format, copyright (c) 2026 Henning Berge
-(<https://github.com/Promises/icon-glyphs>, `reader/`, commit
-`c9a4c7e8d4e6c8e2ac988faa08c62ded620a687e`), unchanged. It finds the icon packs and says which one
-counts. GPL-2.0-or-later, used here under the GPL version 3 ([LICENSE](LICENSE)).
-
-## stb_image
-
-`src/third_party/stb_image.h`: stb_image v2.34 by Sean Barrett and contributors
-(<https://github.com/nothings/stb>, commit `6b5799bae8a1fe3792691ef4b72ae26434c3e799`), unchanged.
-It reads PNG glyphs (`src/spiral/icon_packs.cpp`, `src/icon_glyphs/`). Public domain, or the MIT License (its own
-notice, at the file's end, gives both).
-
-## nanosvg
-
-`src/third_party/nanosvg.h` and `nanosvgrast.h`: nanosvg by Mikko Mononen
-(<https://github.com/memononen/nanosvg>, commit `239e102ec2c691f2902e20ace2ed36ee4a35cfe6`),
-unchanged. It draws the SVG glyphs. The zlib licence (its notice at each file's start):
-
-    Copyright (c) 2013-14 Mikko Mononen memon@inside.org
-
-    This software is provided 'as-is', without any express or implied
-    warranty.  In no event will the authors be held liable for any damages
-    arising from the use of this software.
-
-    Permission is granted to anyone to use this software for any purpose,
-    including commercial applications, and to alter it and redistribute it
-    freely, subject to the following restrictions:
-
-    1. The origin of this software must not be misrepresented; you must not
-    claim that you wrote the original software. If you use this software
-    in a product, an acknowledgment in the product documentation would be
-    appreciated but is not required.
-    2. Altered source versions must be plainly marked as such, and must not be
-    misrepresented as being the original software.
-    3. This notice may not be removed or altered from any source distribution.
+`src/icon_glyphs/icon_glyphs_service.h` and `icon_glyphs_types.h`: how to ask the mod icon-glyphs, copyright
+(c) 2026 Henning Berge (<https://github.com/Promises/icon-glyphs>, `core/` and `reader/`), unchanged.
+GPL-2.0-or-later, used here under the GPL version 3 ([LICENSE](LICENSE)).
 
 ## The WAD reader and the HUD format: OpenRAC, after ReRAC
 

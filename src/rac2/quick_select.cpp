@@ -262,38 +262,33 @@ int QuickSelect::version_of(int id) const {
     return std::min<int>(m_mod->memory().read<std::uint8_t>(record_of(id) + kRecordVersion), 3) + 1;
 }
 
-bool QuickSelect::packed(int id, spiral::PackIcon& icon) const { return m_packs.find(id, version_of(id), name_of(id), icon); }
+bool QuickSelect::packed(int id, spiral::PackIcon& icon) const {
+    return m_packs.find(id, version_of(id), name_of(id), icon) &&
+           (!icon.base || m_mod->memory().read<std::uint16_t>(record_of(id) + kRecordIcon) == 0);
+}
 
 void QuickSelect::tick() {
-    if (!m_places) {
-        return;
-    }
-    const openrac::Memory m = m_mod->memory();
-    const std::int32_t map = m.read<std::int32_t>(m_mod->relocate(m_disc->at.map_index));
-    if (map != m_packs_map) {
-        m_packs_map = map;
+    if (m_packs.generation() != m_generation) {
+        m_generation = m_packs.generation();
         m_ahead = 0;
         for (const auto& [key, picture] : m_pictures) {
             if (picture.image != 0) {
                 m_mod->overlay_image_destroy(picture.image);
+                for (const spiral::Item::Behind& b : picture.behind) {
+                    m_mod->overlay_image_destroy(b.image);
+                }
             }
         }
         m_pictures.clear();
-        std::vector<std::string> lines;
-        m_packs.refresh(m_places(), &lines);
-        for (const std::string& line : lines) {
-            log(line);
-        }
     }
     // The pictures ahead of the opening, by the item and its version alone (its name takes a call of
     // the game's, which a level still loading may not answer): the wheel asks again as it opens.
+    const openrac::Memory m = m_mod->memory();
     while (m_ahead < kItems) {
         const int id = m_ahead++;
         spiral::PackIcon icon;
         if (m.read<std::uint8_t>(m_mod->relocate(m_disc->at.owned) + static_cast<std::uint32_t>(id)) != 0 &&
             m_packs.find(id, version_of(id), std::string(), icon)) {
-            std::string why;
-            m_packs.picture(icon, why);
             return;
         }
     }
@@ -306,16 +301,19 @@ void QuickSelect::attach_glyph(spiral::Item& item, std::uint32_t tint) {
     auto found = m_pictures.find(key);
     if (found == m_pictures.end()) {
         ItemPicture made;
+        spiral::PackIcon icon;
         std::vector<std::string> problems;
-        if (m_packs.find(item.id, version, name, made.icon, &problems)) {
-            std::string why;
-            if (const spiral::Picture* p = m_packs.picture(made.icon, why)) {
-                made.image = m_mod->overlay_image_create(p->width, p->height, p->rgba.data(), true);
-                made.width = p->width;
-                made.height = p->height;
+        if (packed(item.id, icon)) {
+            m_packs.find(item.id, version, name, icon, &problems);
+            const auto create = [this](const spiral::GlyphPixels& p) { return m_mod->overlay_image_create(p.width, p.height, p.rgba, true); };
+            made.image = create(icon.glyph);
+            made.width = icon.glyph.width;
+            made.height = icon.glyph.height;
+            made.colours = icon.colours;
+            for (std::size_t i = 0; made.image != 0 && i < icon.behind.size(); ++i) {
+                made.behind.push_back({create(icon.behind[i]), icon.behind[i].has_colour, icon.behind[i].colour});
             }
-            log("icon packs: " + m_packs.who(item.id, version, name) +
-                (made.image != 0 ? std::string() : ": cannot be used (" + (why.empty() ? "the port refused it" : why) + "): the game's icon"));
+            log("icon packs: " + m_packs.who(item.id, version, name) + (made.image != 0 ? "" : ": the port refused the picture: the game's icon"));
             for (const std::string& problem : problems) {
                 log("icon packs: " + problem);
             }
@@ -329,7 +327,8 @@ void QuickSelect::attach_glyph(spiral::Item& item, std::uint32_t tint) {
     item.glyph = picture.image;
     item.glyph_width = picture.width;
     item.glyph_height = picture.height;
-    item.colours = picture.icon.colours;
+    item.behind = picture.behind;
+    item.colours = picture.colours;
     // Its version's colour, which the game's white icon is shown in, unless the pack has its own.
     if (!item.colours.has_glyph) {
         item.colours.glyph = tint == 0 ? spiral::gc_look::kPackGlyphColour

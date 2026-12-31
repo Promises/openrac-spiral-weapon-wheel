@@ -218,6 +218,9 @@ struct Painter {
             float x, y;
             at(s.radius + s.push, s.angle_deg, x, y);
             picture(Art::Glyph, s.glyph, x + look::kShadowX * f.unit, y + look::kShadowY * f.unit, w, h, look::kShadow, alpha);
+            for (const Item::Behind& b : s.behind) {
+                picture(Art::Glyph, b.image, x, y, w, h, b.has_colour ? b.colour : s.wash, alpha);
+            }
             picture(Art::Glyph, s.glyph, x, y, w, h, s.selected ? s.selected_colour : s.glyph_colour, alpha);
         }
     }

@@ -204,8 +204,8 @@ struct Game {
     // The level's data file in the player's disc data (hud_set.hpp: level_data_path, by the port's
     // game_data_dir); "" when there is none.
     std::function<std::string(int level)> level_data_path;
-    // Where the icon packs and the mod's own glyphs are (icon_packs.hpp), as they are now.
-    std::function<spiral::PackPlaces()> icon_packs;
+    // The core mod's service (icon_packs.hpp); nullptr none.
+    std::function<const icon_glyphs_service*()> icon_glyphs;
     std::function<void(int)> destroy_image;
 
     std::function<float(float)> square_root;
@@ -477,7 +477,8 @@ private:
         int image = 0;
         int width = 0, height = 0;
         bool has_pack = false;  // from a pack, or the mod's own glyph: its category and colours
-        spiral::PackIcon pack;
+        spiral::PackIcon pack;  // (its pixels are the service's, read as the picture is made and not after)
+        std::vector<spiral::Item::Behind> behind;
     };
     std::map<std::pair<int, int>, ItemPicture> m_item_icons;
     void load_level_icons(int level);

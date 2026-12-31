@@ -25,22 +25,22 @@ What the wheel takes from an icon glyphs pack:
 | `hints`: `wrap` | As [below](#long-names-wrap), in Ratchet & Clank. |
 | `readers`: `spiral-weapon-wheel` | `wash`, `glyph_color`, `selected_glyph_color` (all `"#RRGGBB"`), over `colour`. |
 
-A symbol in several layers is shown as its one main glyph: the wheel does not know which things belong
-over an item.
+What lies `behind` a glyph is drawn behind it, in its own colour.
 
 ## Which glyph counts
 
-The format's own reader decides, by [its rule](https://github.com/Promises/icon-glyphs/blob/main/ICON_GLYPHS.md#which-glyph-counts),
+The mod icon-glyphs decides (this mod needs it since 3.0.0), by [its rule](https://github.com/Promises/icon-glyphs/blob/main/ICON_GLYPHS.md#which-glyph-counts),
 for both formats alike. From the least to the most:
 
-1. The wheel's own glyphs (`assets/glyphs/rac1/`), for an item that no pack has. In Going Commando: the
+1. The glyphs of the mod icon-glyphs. The wheel shows them only for an item with no picture at all.
+2. The wheel's own glyphs (`assets/glyphs/rac1/`), for an item that no pack has. In Going Commando: the
    game's own icons.
-2. The packs of the mods that are **switched on**, in the order of the launcher's list; a later mod goes
+3. The packs of the mods that are **switched on**, in the order of the launcher's list; a later mod goes
    over an earlier one. If one mod has both formats, its `icon-glyphs/` goes over its
    `spiral-wheel-icons/`.
-3. `<plugins>/spiral-weapon-wheel/icons/`, the player's place in the first format. An update of the wheel
+4. `<plugins>/spiral-weapon-wheel/icons/`, the player's place in the first format. An update of the wheel
    replaces this folder, so better use the next.
-4. `<data>/icon-glyphs/`, the player's own packs, for every mod that reads them.
+5. `<data>/icon-glyphs/`, the player's own packs, for every mod that reads them.
 
 The log says whose glyph is shown and what it stands over:
 
@@ -48,8 +48,8 @@ The log says whose glyph is shown and what it stands over:
 icon packs: rac1 item 0x0B level 1: "mine" (player:mine), over "Laser" (mod:laser)
 ```
 
-A drawing that cannot be read falls back to the wheel's own glyph, then to one the mod makes from the
-game's own HUD icon (read from the player's disc data, never shipped), then to the game's own icon. The
+A drawing that cannot be read counts as not there. An item with no glyph gets one the mod makes from the
+game's own HUD icon (read from the player's disc data, never shipped), or the game's own icon as it is. The
 packs are read when a level loads: one you add, change or remove counts from the next level on.
 
 **What became different in 2.1.0 for packs in the first format:**

@@ -228,6 +228,12 @@ struct Painter {
             const float uv[8] = {0, 0, 1, 0, 0, 1, 1, 1};
             std::copy(xy, xy + 8, q.xy);
             std::copy(uv, uv + 8, q.uv);
+            for (const Item::Behind& b : s.behind) {
+                q.image = b.image;
+                colour(q, b.has_colour ? b.colour : g::kFrameColour, a * f.glyph_fade);
+                out.push_back(q);
+            }
+            q.image = s.glyph;
             colour(q, cursor ? s.selected_colour : s.glyph_colour, a * f.glyph_fade);
             out.push_back(q);
         }

@@ -159,8 +159,11 @@ the commit that merged #1380 (`48d084073`, mod interface 1.43), until an SDK rel
 
 Ratchet & Clank PAL and NTSC-U; Going Commando NTSC-U (v1.01, v2.00) and PAL.
 
-2.1.0 was run in the game on Ratchet & Clank NTSC-U and Going Commando NTSC-U v1.01 and v2.00. Not run:
-both PAL discs.
+**The mod icon-glyphs**, 0.9.0 or later, and mod interface 1.42 (since 3.0.0). The launcher says so and offers to
+install it if it is missing; without it this mod is not loaded, and the game has its own quick select.
+
+3.0.0 was run in the game on Ratchet & Clank NTSC-U and Going Commando NTSC-U v2.00, and 2.1.0 on v1.01 too. Not
+run: both PAL discs.
 
 ## Compatibility
 
@@ -261,10 +264,11 @@ relocation.
   stick turns the pointer as Prey Menu's does, and the d-pad steps through the items in index
   order.
 - **The glyphs** come from icon packs ([ICONS.md](ICONS.md) is the guide for making one). Which
-  pack counts for an item is decided by the common format's own reader (`src/icon_glyphs/`), and the log
+  pack counts for an item is decided by the mod [icon-glyphs](https://github.com/Promises/icon-glyphs), which this mod asks through its
+  service (`src/icon_glyphs/`), and the log
   says whose it is. The mod's own glyphs (`assets/glyphs/rac1/`: 38 original SVG drawings and their
   `icons.json`) lie under all packs. An SVG is
-  drawn at 256 pixels (nanosvg) and cropped to its shape. A PNG's alpha is the shape. The wheel
+  drawn at 256 pixels and cropped to its shape. A PNG's alpha is the shape. The wheel
   colours each glyph by its category, the game's own grouping: the Quick Select page's weapons and
   hand gadgets; the pause menu's pack, head and foot grids; other items. A pack may name its own
   category and colours. A weapon whose gold version the player owns is gold:
@@ -446,8 +450,7 @@ The tests:
 - **Ratchet & Clank's**: [OpenRAC](https://github.com/OpenRAC/OpenRAC)'s decompilations and the
   OpenRAC mod SDK.
 - **The glyphs**: original drawings by **Henning Berge**.
-- **nanosvg** by Mikko Mononen (zlib licence): draws the SVG glyphs. **stb_image** by Sean Barrett
-  (public domain or MIT): reads PNG glyphs.
+- **[icon-glyphs](https://github.com/Promises/icon-glyphs)** finds and draws the glyphs.
 - **The HUD and WAD formats**: OpenRAC's readers, after [ReRAC](https://github.com/re-rac/rerac)
   (ISC).
 - Prey's wheel was studied through [Chairloader](https://github.com/thelivingdiamond/Chairloader)'s

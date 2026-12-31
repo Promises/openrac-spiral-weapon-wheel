@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A small JSON reader for icon packs' icons.json (icon_packs.hpp): objects, arrays, strings (the
+// A small JSON reader for the tests' look at the manifest: objects, arrays, strings (the
 // usual escapes, \u as UTF-8), numbers, true, false and null. Reads a whole text or fails with a
 // reason and where.
 #pragma once
