@@ -584,4 +584,4 @@ void load(openrac::Mod& mod) {
 
 }  // namespace
 
-OPENRAC_MOD_CPP("spiral-weapon-wheel", "2.0.0", load)
+OPENRAC_MOD_CPP("spiral-weapon-wheel", "2.1.0", load)

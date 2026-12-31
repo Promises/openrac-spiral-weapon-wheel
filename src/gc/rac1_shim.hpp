@@ -339,6 +339,10 @@ public:
     bool glyph_from_menu(int frame) const;
     // An item's name (the gold name for a gold weapon) and its ammo line ("" for none).
     std::string item_name(std::int32_t id, bool gold) const;
+    // The name the icon packs are asked with ("only_if_name"); "" not known: a registered weapon's own
+    // (rac1_weapon_register's display_name) is the port's, shown in the game's menus alone, and the
+    // item's record names the retail weapon that stands in for it.
+    std::string pack_name(std::int32_t id, bool gold) const;
     // Whether the player owns item `id`'s gold version (gold_weapon_purchased).
     bool owns_gold(std::int32_t id) const;
     // The middle's text (rac1_spiral.cpp): the room for a line at `y` (game units across), and the

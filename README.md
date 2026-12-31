@@ -48,7 +48,8 @@ their own taste. No dependency on this mod is needed; without the wheel the fold
   wheel colours it and adds its own shadow). A PNG works too: white on transparent, 128 px or more.
 - **In Going Commando** the disc's own items keep the game's icons. A pack's glyph goes over them, in
   the colour of the weapon's version.
-- **Packs in the wheel's first format** (`spiral-wheel-icons/`) go on working.
+- **Packs in the wheel's first format** (`spiral-wheel-icons/`) go on working, but only while their mod is
+  switched on, and in the launcher's order (2.1.0; [what became different](ICONS.md#which-glyph-counts)).
 
 ## What it does
 

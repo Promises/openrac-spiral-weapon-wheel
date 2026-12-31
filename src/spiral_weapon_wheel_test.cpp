@@ -1385,7 +1385,7 @@ void test_icon_sources() {
     const fs::path arms = root / "plugins" / "arms" / "assets" / "icon-glyphs";
     write(root / "plugins" / "arms" / "openrac-mod.json", R"({"format": 2, "id": "arms", "assets": "assets"})");
     write(arms / "icons.json", R"({"format": 2, "name": "Arms", "glyphs": [
-        {"game": "rac1", "item": 1, "glyph": "new.svg", "category": "gadget", "hints": {"colour": "#405060"}},
+        {"game": "rac1", "item": 1, "only_if_name": ["New Gun"], "glyph": "new.svg", "category": "gadget", "hints": {"colour": "#405060"}},
         {"game": "rac1", "item": "0x0E", "glyph": "broken.svg"},
         {"game": "rac1", "item": "0x10", "glyph": "new.svg"},
         {"game": "rac1", "item": "0x11", "glyph": "new.svg", "levels": [{"from": 2, "glyph": "gold.svg", "crop": false}]}]})");
@@ -1430,7 +1430,7 @@ void test_icon_sources() {
     CHECK(by_id.count(0x12) && by_id[0x12].category == C::Weapon && by_id[0x12].glyph_width == 42);
     // Gold is level 2: the pack's drawing for it, with its whole view box.
     CHECK(by_id[0x11].glyph_width == 256 && by_id[0x11].glyph_height == 256);
-    // The new weapon in item 1: on the wheel by its glyph alone, in the colour its pack hints at.
+    // The new weapon in item 1: on the wheel by its glyph alone (its name is not known to a mod), in the colour its pack hints at.
     CHECK(by_id.count(1) == 1 && by_id[1].glyph_width == 102 && by_id[1].category == C::Gadget && by_id[1].colours.has_glyph &&
           by_id[1].colours.glyph.r == 0x40 && !by_id[1].colours.has_selected);
     // The player's over the mod's; and the log says whose.

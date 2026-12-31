@@ -9,7 +9,8 @@ the item's **category**. Glyphs come in **icon packs**, from other mods and from
 
 The wheel reads **[icon glyphs](https://github.com/Promises/icon-glyphs)**, the common format that any
 mod can read and write ([OpenRAC's page about it](https://git.openrac.dev/OpenRAC/OpenRAC/src/branch/develop/sdk/docs/icon-glyphs.md)).
-**Make new packs in that format**: every mod that shows items can then use your drawing, not only this
+**Put new packs there**, as [ICON_GLYPHS.md](https://github.com/Promises/icon-glyphs/blob/main/ICON_GLYPHS.md)
+says: every mod that shows items can then use your drawing, not only this
 one. It works in Ratchet & Clank and in Going Commando.
 
 The rest of this page is the wheel's own first format, `spiral-wheel-icons/`. Packs in it go on working.
@@ -18,7 +19,7 @@ What the wheel takes from an icon glyphs pack:
 
 | | |
 |---|---|
-| `glyph`, `levels`, `crop`, `only_if_name` | As the format says. The level is 2 for a gold weapon, and V1 to V4 in Going Commando. |
+| `glyph`, `levels`, `crop`, `only_if_name` | As the format says. The level is 2 for a gold weapon, and V1 to V4 in Going Commando. A weapon a mod registered (item 1 or 36) counts whatever its `only_if_name` says, because OpenRAC does not tell other mods its name. |
 | `category` | Ratchet & Clank: the slot's colour, below. One the wheel does not have (`hands`, `suit`) counts as none. Going Commando: not used, its panels are all blue. |
 | `hints`: `colour` | The glyph's colour. In Ratchet & Clank the glyph still turns yellow when pointed at. |
 | `hints`: `wrap` | As [below](#long-names-wrap), in Ratchet & Clank. |
@@ -51,7 +52,11 @@ A drawing that cannot be read falls back to the wheel's own glyph, then to one t
 game's own HUD icon (read from the player's disc data, never shipped), then to the game's own icon. The
 packs are read when a level loads: one you add, change or remove counts from the next level on.
 
-Up to 2.0.0 a pack counted also when its mod was switched off, and mods went by their folders' names.
+**What became different in 2.1.0 for packs in the first format:**
+
+- A pack whose mod is switched off no longer counts.
+- Mods go by the launcher's list, no longer by their folders' names.
+- An icon whose drawing is missing is left out, so the pack below it counts.
 
 # The first format
 

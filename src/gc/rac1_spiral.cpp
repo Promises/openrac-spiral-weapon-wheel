@@ -101,7 +101,7 @@ void Shim::registered_items(std::vector<spiral::Item>& out) const {
         }
         spiral::PackIcon pack;
         const bool gold = owns_gold(id);
-        if (icon == 0 && !m_icon_packs.find(id, gold ? 2 : 1, item_name(id, gold), pack)) {
+        if (icon == 0 && !m_icon_packs.find(id, gold ? 2 : 1, pack_name(id, gold), pack)) {
             continue;  // no picture of any kind
         }
         spiral::Item item;
@@ -393,7 +393,7 @@ void Shim::attach_glyph(spiral::Item& item) {
         spiral::PackIcon pack;
         std::vector<std::string> problems;
         const int level = gold ? 2 : 1;
-        const std::string name = item_name(item.id, gold);
+        const std::string name = pack_name(item.id, gold);
         const bool packed = m_icon_packs.find(item.id, level, name, pack, &problems);
         if (packed) {
             log_once("whose " + std::to_string(m_level_number) + " " + std::to_string(item.id) + " " + std::to_string(level),
@@ -693,6 +693,11 @@ void Shim::restore_health() {
     if (game.show_health_hud && game.hud_keep_visible) {
         game.hud_keep_visible(game.show_health_hud(), ticks(0xB4));
     }
+}
+
+std::string Shim::pack_name(std::int32_t id, bool gold) const {
+    const auto& own = game.extension_items;
+    return std::find(own.begin(), own.end(), id) != own.end() ? std::string() : item_name(id, gold);
 }
 
 std::string Shim::item_name(std::int32_t id, bool gold) const {
