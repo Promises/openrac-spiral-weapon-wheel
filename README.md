@@ -138,32 +138,32 @@ marks are the game's own or not used: those settings show for Ratchet & Clank on
 
 ## Requirements
 
-**An OpenRAC launcher with mod interface 1.41.** Until a stable launcher has it, that is the
-launcher's dev channel, in a build made after #865 was merged (26 November 2026). The mod needs,
-all merged into OpenRAC's develop but in no release yet:
+**An OpenRAC launcher**: 1.2.0 or later for Ratchet & Clank, 1.3.0 or later for Going Commando.
 
-- the overlay pictures and the layer under the HUD (interface 1.41):
-  [OpenRAC#865](https://github.com/OpenRAC/OpenRAC/pull/865);
-- the hook points `rac1.level.update_play`, `rac1.freeze.update` and `rac1.freeze.draw`:
-  [OpenRAC#863](https://github.com/OpenRAC/OpenRAC/pull/863);
-- and, so the Field of View stays as it is while the world holds,
-  [OpenRAC#862](https://github.com/OpenRAC/OpenRAC/pull/862).
+An older one refuses the mod and says why. What the mod uses of OpenRAC:
 
-**In Going Commando** the mod needs the hook points `rac2.hud.quick_select.init`, `.update` and
-`.draw`, merged into OpenRAC's develop in
-[OpenRAC#1380](https://git.openrac.dev/OpenRAC/OpenRAC/pulls/1380) (19 December 2026), in no
-release yet: the launcher's dev channel in a build made after that.
+- mod interface 1.42, with the overlay pictures and the layer under the HUD
+  ([OpenRAC#865](https://github.com/OpenRAC/OpenRAC/pull/865));
+- the hook points `rac1.level.update_play`, `rac1.freeze.update` and `rac1.freeze.draw`
+  ([OpenRAC#863](https://github.com/OpenRAC/OpenRAC/pull/863)), and
+  [OpenRAC#862](https://github.com/OpenRAC/OpenRAC/pull/862), so the Field of View stays as it is while the
+  world holds;
+- in Going Commando, the hook points `rac2.hud.quick_select.init`, `.update` and `.draw`
+  ([OpenRAC#1380](https://git.openrac.dev/OpenRAC/OpenRAC/pulls/1380)).
 
-A game without them refuses the mod and says why. `sdk.lock` pins the SDK of OpenRAC's develop at
-the commit that merged #1380 (`48d084073`, mod interface 1.43), until an SDK release has it.
+`sdk.lock` pins the SDK of OpenRAC's develop at the commit that merged #1380 (`48d084073`, mod interface
+1.43).
 
 Ratchet & Clank PAL and NTSC-U; Going Commando NTSC-U (v1.01, v2.00) and PAL.
 
-**The mod icon-glyphs**, 0.9.0 or later, and mod interface 1.42 (since 3.0.0). The launcher says so and offers to
-install it if it is missing; without it this mod is not loaded, and the game has its own quick select.
+**The mod [icon-glyphs](https://github.com/Promises/icon-glyphs)**, 0.9.1 or later (since 3.0.0). From the
+launcher's mod list it comes along by itself. If you add this mod by its address or as a .zip, the launcher
+shows a button that installs it; then switch the wheel on. Without it this mod is not loaded, and the game has
+its own quick select. If the launcher says "Needs Icon glyphs to load first", switch the wheel off and on
+again: that puts the two in order.
 
-3.0.0 was run in the game on Ratchet & Clank NTSC-U and Going Commando NTSC-U v2.00, and 2.1.0 on v1.01 too. Not
-run: both PAL discs.
+3.0.0 was run in the game on Ratchet & Clank NTSC-U and Going Commando NTSC-U v1.01 and v2.00. Not run: both PAL
+discs.
 
 ## Compatibility
 

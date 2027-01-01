@@ -66,19 +66,12 @@ Panel corner marks do not apply (the game's own pause and timing are kept).
 
 ## Requirements
 
-- **An OpenRAC launcher with mod interface 1.41**: the dev channel until a stable launcher has it.
-  It brings the overlay pictures and three new hook points
-  ([OpenRAC#865](https://github.com/OpenRAC/OpenRAC/pull/865),
-  [OpenRAC#863](https://github.com/OpenRAC/OpenRAC/pull/863), and
-  [OpenRAC#862](https://github.com/OpenRAC/OpenRAC/pull/862) so the Field of View stays as it is
-  while the world holds), merged but in no release yet. A game without them refuses the mod and
-  says why.
-- **For Going Commando**: an OpenRAC launcher with the hook points `rac2.hud.quick_select.init`,
-  `.update` and `.draw` ([OpenRAC#1380](https://git.openrac.dev/OpenRAC/OpenRAC/pulls/1380),
-  merged into develop on 19 December 2026, in no release yet): the dev channel until then.
+- **An OpenRAC launcher**: 1.2.0 or later for Ratchet & Clank, 1.3.0 or later for Going Commando. An older one
+  refuses the mod and says why.
+- **The mod [icon-glyphs](https://github.com/Promises/icon-glyphs)**, 0.9.1 or later: the launcher installs it
+  with this one. If it says "Needs Icon glyphs to load first", switch the wheel off and on again.
 - **Ratchet & Clank**, PAL and NTSC-U; **Going Commando**, NTSC-U (v1.01 and v2.00) and PAL.
-  Going Commando was tested on NTSC-U v2.00; v1.01 and PAL have not been played yet.
-- No other mods needed.
+  Run in the game on Ratchet & Clank NTSC-U and Going Commando NTSC-U (v1.01 and v2.00); not on the PAL discs.
 
 ## Compatibility and known issues
 
