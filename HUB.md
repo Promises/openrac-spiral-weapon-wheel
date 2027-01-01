@@ -69,7 +69,7 @@ Panel corner marks do not apply (the game's own pause and timing are kept).
 - **An OpenRAC launcher**: 1.2.0 or later for Ratchet & Clank, 1.3.0 or later for Going Commando. An older one
   refuses the mod and says why.
 - **The mod [icon-glyphs](https://github.com/Promises/icon-glyphs)**, 0.9.1 or later: the launcher installs it
-  with this one. If it says "Needs Icon glyphs to load first", switch the wheel off and on again.
+  with this one (in launcher 1.2.0, add that address in the Mods tab first). If it says "Needs Icon glyphs to load first", switch the wheel off and on again.
 - **Ratchet & Clank**, PAL and NTSC-U; **Going Commando**, NTSC-U (v1.01 and v2.00) and PAL.
   Run in the game on Ratchet & Clank NTSC-U and Going Commando NTSC-U (v1.01 and v2.00); not on the PAL discs.
 

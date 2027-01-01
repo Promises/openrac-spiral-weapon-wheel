@@ -158,7 +158,8 @@ Ratchet & Clank PAL and NTSC-U; Going Commando NTSC-U (v1.01, v2.00) and PAL.
 
 **The mod [icon-glyphs](https://github.com/Promises/icon-glyphs)**, 0.9.1 or later (since 3.0.0). From the
 launcher's mod list it comes along by itself. If you add this mod by its address or as a .zip, the launcher
-shows a button that installs it; then switch the wheel on. Without it this mod is not loaded, and the game has
+shows a button that installs it; then switch the wheel on. Launcher 1.2.0 reads an old mod list without
+icon-glyphs: there, add `https://github.com/Promises/icon-glyphs` in the Mods tab first. Without it this mod is not loaded, and the game has
 its own quick select. If the launcher says "Needs Icon glyphs to load first", switch the wheel off and on
 again: that puts the two in order.
 
